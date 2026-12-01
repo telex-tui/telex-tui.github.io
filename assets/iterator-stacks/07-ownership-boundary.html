@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7. The ownership boundary</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const vals = ['"alice"', '"bob"', '"carol"'];
+  const upper = ['"ALICE"', '"BOB"', '"CAROL"'];
+  const variants = [
+    { chip: '.iter()', item: '&String', k: 'borrow', arrow: 'borrow', state: 'free', src: 'own',
+      rule: 'After the chain, <code>names</code> is <b>free</b> again: unchanged, and usable as before.' },
+    { chip: '.iter_mut()', item: '&mut String', k: 'mut', arrow: 'mut', state: 'free', src: 'own',
+      rule: 'After the chain, <code>names</code> is <b>free</b> again: the closure only read each string, so nothing changed.' },
+    { chip: '.into_iter()', item: 'String', k: 'own', arrow: 'own', state: 'moved', src: 'moved',
+      rule: 'After the chain, <code>names</code> is <b>gone</b>: its strings were moved into the chain and used up.' }
+  ];
+  Stacks.chips(document.getElementById('pick'), 'first arrow', variants.map(v => v.chip), 0, i => {
+    const v = variants[i];
+    const head = `<span class="kw">let</span> result: <span class="ty">Vec</span>&lt;<span class="ty">String</span>&gt; = names.<span class="fn">${v.chip.slice(1, -2)}</span>()`;
+    document.getElementById('code').innerHTML =
+      head + ' '.repeat(Math.max(1, 46 - (31 + v.chip.length))) + `<span class="cm">// Item = ${Stacks.esc(v.item)}</span>\n` +
+      '    .<span class="fn">map</span>(|name| name.<span class="fn">to_uppercase</span>())          <span class="cm">// Item = String</span>\n' +
+      '    .<span class="fn">filter</span>(|name| name.<span class="fn">len</span>() &gt; <span class="num">3</span>)            <span class="cm">// Item = String</span>\n' +
+      '    .<span class="fn">collect</span>();';
+    document.getElementById('rule').innerHTML = v.rule;
+    Stacks.render(document.getElementById('v'), {
+      desc: `names, then ${v.chip} handing out ${v.item}, then map to uppercase Strings, filter keeping ALICE and CAROL, collected into result. Only the first arrow differs between choices; names ends ${v.state}.`,
+      source: { name: 'names', type: 'Vec<String>', state: v.state, cells: vals.map(x => C(x, 'String', v.src)) },
+      stages: [
+        { label: v.chip, hint: 'Item = ' + v.item, arrow: v.arrow, cells: vals.map(x => C(x, v.item, v.k)) },
+        { label: '.map(upper)', hint: 'Item = String', cells: upper.map(x => C(x, 'String', 'own')) },
+        { label: '.filter(> 3)', hint: 'Item = String', cells: upper.map(x => x === '"BOB"' ? C('', '', 'gap') : C(x, 'String', 'own')) }
+      ],
+      result: { name: 'result', type: 'Vec<String>', cells: ['"ALICE"', '"CAROL"'].map(x => C(x, 'String', 'own')) },
+      spans: [
+        { from: 0, to: 1, text: 'decides what happens to names', cls: v.k === 'own' ? '' : 'borrow' },
+        { from: 2, to: 4, text: 'new values: the same whichever you pick' }
+      ]
+    });
+  });
+</script>
+</body>
+</html>

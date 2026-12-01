@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6. Consumers</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<div class="chips" id="data"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const full = ['"alice"', '"bob"', '"carol"'];
+  const consumers = [
+    { chip: '.collect()', name: 'all', type: 'Vec<&String>', state: 'borrowed',
+      code: '<span class="kw">let</span> all: <span class="ty">Vec</span>&lt;&amp;<span class="ty">String</span>&gt; = names.<span class="fn">iter</span>().<span class="fn">collect</span>();',
+      result: d => ({ cells: d.map(x => C(x, '&String', 'borrow')) }),
+      rule: d => d.length ? '<b>collect</b> puts every item into a new collection: here a <code>Vec</code> of borrows.'
+                          : '<b>collect</b> with no items gives an empty <code>Vec</code>.' },
+    { chip: '.fold(0, …)', name: 'total', type: 'usize', state: 'free',
+      code: '<span class="kw">let</span> total = names.<span class="fn">iter</span>()\n    .<span class="fn">fold</span>(<span class="num">0</span>, |acc, name| acc + name.<span class="fn">len</span>());   <span class="cm">// usize</span>',
+      result: d => ({ value: C(d.length ? '13' : '0', 'usize', 'own') }),
+      rule: d => d.length ? '<b>fold</b> starts from the seed: <code>acc</code> goes 0 → 5 → 8 → 13.'
+                          : '<b>fold</b> with no items hands back its seed: <code>0</code>.' },
+    { chip: '.reduce(…)', name: 'longest', type: 'Option<&String>', state: 'borrowed',
+      code: '<span class="kw">let</span> longest = names.<span class="fn">iter</span>()                        <span class="cm">// Option&lt;&amp;String&gt;</span>\n    .<span class="fn">reduce</span>(|a, b| <span class="kw">if</span> b.<span class="fn">len</span>() &gt; a.<span class="fn">len</span>() { b } <span class="kw">else</span> { a });',
+      result: d => ({ value: d.length ? C('Some("alice")', 'Option<&String>', 'box-borrow') : C('None', 'Option<&String>', 'none') }),
+      rule: d => d.length ? '<b>reduce</b> has no seed: the first item starts it. "alice" vs "bob" keeps "alice", and "alice" vs "carol" is a tie, which keeps <code>a</code>.'
+                          : '<b>reduce</b> with no items has nothing to start from, so it returns <code>None</code>.' }
+  ];
+  let ci = 0, empty = false;
+  function draw() {
+    const c = consumers[ci], d = empty ? [] : full;
+    document.getElementById('code').innerHTML = c.code;
+    document.getElementById('rule').innerHTML = c.rule(d);
+    Stacks.render(document.getElementById('v'), {
+      rows: 3,
+      desc: `names with ${d.length} items, then .iter(), consumed by ${c.chip} into ${c.name}, a ${c.type}.`,
+      source: { name: 'names', type: 'Vec<String>', state: c.state, cells: d.map(x => C(x, 'String', 'own')) },
+      stages: [{ label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: d.map(x => C(x, '&String', 'borrow')) }],
+      result: { name: c.name, type: c.type, ...c.result(d) }
+    });
+  }
+  Stacks.chips(document.getElementById('pick'), 'consumer', consumers.map(c => c.chip), 0, i => { ci = i; draw(); });
+  Stacks.chips(document.getElementById('data'), 'names', ['alice, bob, carol', 'empty'], 0, i => { empty = i === 1; draw(); });
+</script>
+</body>
+</html>
