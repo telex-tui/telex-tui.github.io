@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>21. Early exit while consuming</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<div class="chips" id="data"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const NEVER = C('', '', 'never');
+  const T = 'Result<usize, String>';
+  const ERR = 'Err("empty name")';
+  const sets = [
+    { chip: '"alice", "bob", "carol"', vals: ['"alice"', '"bob"', '"carol"'], lens: [5, 3, 5], stop: 3 },
+    { chip: '"alice", "", "carol"', vals: ['"alice"', '""', '"carol"'], lens: [5, null, 5], stop: 1 }
+  ];
+  const check = '<span class="kw">if</span> name.<span class="fn">is_empty</span>() { <span class="ty">Err</span>(<span class="mac">format!</span>(<span class="str">"empty name"</span>)) }';
+  const variants = [
+    { chip: '.sum()', code: [
+        ['<span class="kw">let</span> total: <span class="ty">Result</span>&lt;<span class="ty">usize</span>, <span class="ty">String</span>&gt; = names.<span class="fn">iter</span>()', 'Item = &String'],
+        [`    .<span class="fn">map</span>(|name| ${check}`],
+        ['                <span class="kw">else</span> { <span class="ty">Ok</span>(name.<span class="fn">len</span>()) })', 'Item = ' + T],
+        ['    .<span class="fn">sum</span>();']] },
+    { chip: '.try_fold(0, …)', code: [
+        ['<span class="kw">let</span> total = names.<span class="fn">iter</span>()', 'Item = &String'],
+        [`    .<span class="fn">try_fold</span>(<span class="num">0</span>, |acc, name| ${check}`],
+        ['                         <span class="kw">else</span> { <span class="ty">Ok</span>(acc + name.<span class="fn">len</span>()) });', T]] }
+  ];
+  let vi = 0, di = 1;
+  function draw() {
+    const v = variants[vi], d = sets[di];
+    document.getElementById('code').innerHTML = Stacks.code(v.code, vi === 0 ? 52 : 58);
+    const ran = j => j <= Math.min(d.stop, 2);
+    const iter = { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: d.vals.map((x, j) => ran(j) ? C(x, '&String', 'borrow') : NEVER) };
+    const ok = d.stop === 3;
+    const value = C(ok ? 'Ok(13)' : ERR, T, ok ? 'box-own' : 'err');
+    const stages = vi === 0
+      ? [iter, { label: '.map(len, or Err)', hint: 'Item = ' + T, cells: d.lens.map((l, j) => !ran(j) ? NEVER : l === null ? C(ERR, T, 'err') : C(`Ok(${l})`, T, 'box-own')) }]
+      : [iter];
+    Stacks.render(document.getElementById('v'), {
+      W: 760, gap: 30, resultW: 210,
+      desc: `${v.chip} over names ${d.chip}: ${value.v}.`,
+      source: { name: 'names', type: 'Vec<String>', state: 'free', cells: d.vals.map(x => C(x, 'String', 'own')) },
+      stages,
+      result: { name: 'total', type: T, value }
+    });
+    const acc = vi === 1 ? (ok ? ' <code>acc</code> goes 0 → 5 → 8 → 13.' : ' <code>acc</code> goes 0 → 5, then the empty name returns an <code>Err</code>.') : '';
+    document.getElementById('rule').innerHTML = ok
+      ? `Every step is <code>Ok</code>, so the total is <code>Ok(13)</code>, the same 13 as plain <code>fold</code>.${acc}`
+      : `The first <code>Err</code> ends the whole ${vi === 0 ? 'sum' : 'fold'}, and "carol" is never pulled.${acc} Plain <code>fold</code> has no way to stop early.`;
+  }
+  Stacks.chips(document.getElementById('pick'), 'consumer', variants.map(v => v.chip), 0, i => { vi = i; draw(); });
+  Stacks.chips(document.getElementById('data'), 'names', sets.map(s => s.chip), 1, i => { di = i; draw(); });
+</script>
+</body>
+</html>

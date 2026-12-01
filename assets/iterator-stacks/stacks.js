@@ -25,6 +25,7 @@
   function cell(c, x, y, w) {
     if (!c) return '';
     const k = c.k || 'own';
+    if (k === 'label') return `<text class="s-hint" x="${x + 4}" y="${y + CELL / 2 + 5}">${esc(c.v)}</text>`;
     let s = `<rect class="k-${k}" x="${x}" y="${y}" width="${w}" height="${CELL}" rx="6"/>`;
     if (k === 'gap') return s;
     if (k === 'never') return s + `<text class="s-hint" x="${x + w / 2}" y="${y + CELL / 2 + 5}" text-anchor="middle">·</text>`;
@@ -47,7 +48,7 @@
     const n = cols.length, g = m.gap || (n >= 5 ? 34 : 44);
     const rw = m.result && m.resultW ? m.resultW : 0;
     const cw = m.colW || (rw ? (W - (n - 1) * g - rw) / (n - 1) : (W - (n - 1) * g) / n);
-    const widths = cols.map((c, i) => (rw && i === n - 1) ? rw : cw);
+    const widths = m.colWs || cols.map((c, i) => (rw && i === n - 1) ? rw : cw);
     const xs = []; { let acc = 0; widths.forEach(w => { xs.push(acc); acc += w + g; }); }
     const x0 = (W - (widths.reduce((a, b) => a + b, 0) + (n - 1) * g)) / 2;
     const rows = m.rows || m.source.cells.length;
@@ -60,8 +61,11 @@
     cols.forEach((c, ci) => {
       const cw = widths[ci], x = x0 + xs[ci], cx = x + cw / 2;
       if (c.role === 'stage') {
-        const avail = cw + (ci === n - 1 ? 0 : g) - 6;
-        s += `<text class="s-label" x="${cx}" y="${TOP + 20}" text-anchor="middle" style="font-size:${Math.min(13, avail / (0.62 * c.label.length)).toFixed(1)}px">${esc(c.label)}</text>`;
+        // The last column has no gap on its right, so a long label leans left into the gap instead.
+        const last = ci === n - 1, lean = last && 13 * 0.62 * c.label.length > cw - 6;
+        const avail = cw + (last && !lean ? 0 : g) - 6;
+        const lx = lean ? x + cw : cx, anchor = lean ? 'end' : 'middle';
+        s += `<text class="s-label" x="${lx}" y="${TOP + 20}" text-anchor="${anchor}" style="font-size:${Math.min(13, avail / (0.62 * c.label.length)).toFixed(1)}px">${esc(c.label)}</text>`;
         if (c.hint) s += `<text class="s-hint" x="${cx}" y="${TOP + 38}" text-anchor="middle" style="font-size:${Math.min(11.5, avail / (0.62 * c.hint.length)).toFixed(1)}px">${esc(c.hint)}</text>`;
         c.cells.forEach((cl, i) => { if (cl) { kinds.add(cl.k || 'own'); s += cell(cl, x + PAD, rowY(i), cw - 2 * PAD); } });
       } else {
@@ -73,7 +77,7 @@
           kinds.add(c.value.k || 'own');
           s += cell(c.value, x + PAD, rowY(Math.floor((rows - 1) / 2)) + (rows % 2 ? 0 : (CELL + GY) / 2), cw - 2 * PAD);
         } else {
-          (c.cells || []).forEach((cl, i) => { if (cl) { kinds.add(cl.k || 'own'); s += cell(cl, x + PAD, rowY(i), cw - 2 * PAD); } });
+          (c.cells || []).forEach((cl, i) => { if (cl) { if (cl.k !== 'label') kinds.add(cl.k || 'own'); s += cell(cl, x + PAD, rowY(i), cw - 2 * PAD); } });
         }
         if (c.role === 'source' && c.state) {
           const label = STATE[c.state], pw = label.length * 7.2 + 28, py = TOP + contH + 12;
@@ -152,5 +156,11 @@
     report();
   });
 
-  window.Stacks = { render, chips, report, esc };
+  // Code with hint comments lined up: lines are [html, comment?]. The comment is plain text.
+  function code(lines, col) {
+    const vis = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.length; };
+    return lines.map(([h, cm]) => cm ? h + ' '.repeat(Math.max(1, col - vis(h))) + `<span class="cm">// ${esc(cm)}</span>` : h).join('\n');
+  }
+
+  window.Stacks = { render, chips, report, esc, code };
 })();

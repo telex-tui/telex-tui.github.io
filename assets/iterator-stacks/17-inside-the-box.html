@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>17. Working inside the box</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const vals = ['"alice"', '""', '"carol"'];
+  const box = (v, t) => C(v, t, v === 'None' ? 'none' : 'box-own');
+  const methods = [
+    { chip: '.map(upper)', call: '.<span class="fn">map</span>(|c| c.<span class="fn">to_ascii_uppercase</span>())', item: 'Option<char>',
+      out: ["Some('A')", 'None', "Some('C')"].map(v => box(v, 'Option<char>')),
+      rule: '<b>map</b> changes what is inside a full box and leaves an empty box empty. Still a box.' },
+    { chip: ".unwrap_or('?')", call: '.<span class="fn">unwrap_or</span>(<span class="str">\'?\'</span>)', item: 'char',
+      out: [C("'a'", 'char', 'own'), C("'?'", 'char', 'own'), C("'c'", 'char', 'own')],
+      rule: '<b>unwrap_or</b> opens the box, with a stand-in for an empty one. No box any more: plain <code>char</code>s.' },
+    { chip: ".filter(…)", call: '.<span class="fn">filter</span>(|c| *c != <span class="str">\'a\'</span>)', item: 'Option<char>',
+      out: ['None', 'None', "Some('c')"].map(v => box(v, 'Option<char>')),
+      rule: '<b>filter</b> on one box can only empty it: <code>Some(\'a\')</code> fails the test and becomes <code>None</code>. Nothing is removed from the stack.' },
+    { chip: '.and_then(…)', call: '.<span class="fn">and_then</span>(|c| c.<span class="fn">to_digit</span>(<span class="num">16</span>))', item: 'Option<u32>',
+      out: ['Some(10)', 'None', 'Some(12)'].map(v => box(v, 'Option<u32>')),
+      rule: '<b>and_then</b> runs a closure that itself returns a box, and keeps one box, not a box in a box. In hex, <code>a</code> is 10 and <code>c</code> is 12.' },
+    { chip: '.is_some()', call: '.<span class="fn">is_some</span>()', item: 'bool',
+      out: [C('true', 'bool', 'own'), C('false', 'bool', 'own'), C('true', 'bool', 'own')],
+      rule: '<b>is_some</b> only asks whether the box is full. The contents are not used.' }
+  ];
+  Stacks.chips(document.getElementById('pick'), 'on each box', methods.map(m => m.chip), 0, i => {
+    const m = methods[i];
+    document.getElementById('code').innerHTML = Stacks.code([
+      ['<span class="kw">let</span> out = names.<span class="fn">iter</span>()', 'Item = &String'],
+      ['    .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())', 'Item = Option<char>'],
+      [`    .<span class="fn">map</span>(|first| first${m.call})`, 'Item = ' + m.item]
+    ], 56);
+    document.getElementById('rule').innerHTML = m.rule;
+    Stacks.render(document.getElementById('v'), {
+      desc: `names with an empty string in the middle, then the first character in a box, then ${m.chip} on each box, giving ${m.out.map(c => c.v).join(', ')}.`,
+      source: { name: 'names', type: 'Vec<String>', state: 'borrowed', cells: vals.map(x => C(x, 'String', 'own')) },
+      stages: [
+        { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map(x => C(x, '&String', 'borrow')) },
+        { label: '.map(first char)', hint: 'Item = Option<char>', cells: ["Some('a')", 'None', "Some('c')"].map(v => box(v, 'Option<char>')) },
+        { label: `.map(first${m.chip})`, hint: 'Item = ' + m.item, cells: m.out }
+      ]
+    });
+  });
+</script>
+</body>
+</html>

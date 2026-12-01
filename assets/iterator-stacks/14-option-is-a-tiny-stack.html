@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>14. An Option is a tiny stack</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const variants = [
+    { chip: 'Some("alice")', init: '<span class="ty">Some</span>(<span class="ty">String</span>::from(<span class="str">"alice"</span>))',
+      cells: [C('"alice"', 'String', 'own')], n: '1',
+      rule: '<code>Some</code> is a stack of one: <code>iter()</code> hands out one item, so <code>count()</code> is 1.' },
+    { chip: 'None', init: '<span class="ty">None</span>',
+      cells: [], n: '0',
+      rule: '<code>None</code> is a stack of zero: <code>iter()</code> has nothing to hand out, so <code>count()</code> is 0.' }
+  ];
+  Stacks.chips(document.getElementById('pick'), 'maybe', variants.map(v => v.chip), 0, i => {
+    const v = variants[i];
+    document.getElementById('code').innerHTML = Stacks.code([
+      [`<span class="kw">let</span> maybe: <span class="ty">Option</span>&lt;<span class="ty">String</span>&gt; = ${v.init};`],
+      ['<span class="kw">let</span> n = maybe.<span class="fn">iter</span>().<span class="fn">count</span>();', 'usize']
+    ], 46);
+    document.getElementById('rule').innerHTML = v.rule;
+    Stacks.render(document.getElementById('v'), {
+      rows: 1,
+      desc: `maybe, an Option of String holding ${v.cells.length} item, then .iter() handing out ${v.cells.length} borrowed String, counted as ${v.n}.`,
+      source: { name: 'maybe', type: 'Option<String>', state: 'free', cells: v.cells },
+      stages: [{ label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: v.cells.map(c => C(c.v, '&String', 'borrow')) }],
+      result: { name: 'n', type: 'usize', value: C(v.n, 'usize', 'own') }
+    });
+  });
+</script>
+</body>
+</html>

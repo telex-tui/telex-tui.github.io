@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>18. ? in a closure</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<div class="chips" id="data"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const NEVER = C('', '', 'never');
+  const box = (v, t) => C(v, t, v === 'None' ? 'none' : 'box-own');
+  const sets = [
+    { chip: '"alice", "bob", "carol"', vals: ['"alice"', '"bob"', '"carol"'], ch: ['a', 'b', 'c'], empty: -1 },
+    { chip: '"alice", "", "carol"', vals: ['"alice"', '""', '"carol"'], ch: ['a', null, 'c'], empty: 1 }
+  ];
+  const variants = [
+    { chip: '? inside the closure',
+      code: [['<span class="kw">fn</span> <span class="fn">inside</span>(names: &amp;[<span class="ty">String</span>]) -&gt; <span class="ty">Vec</span>&lt;<span class="ty">Option</span>&lt;<span class="ty">char</span>&gt;&gt; {'],
+             ['    names.<span class="fn">iter</span>()', 'Item = &String'],
+             ['        .<span class="fn">map</span>(|name| {'],
+             ['            <span class="kw">let</span> c = name.<span class="fn">chars</span>().<span class="fn">next</span>()?;', 'None leaves the closure'],
+             ['            <span class="ty">Some</span>(c.<span class="fn">to_ascii_uppercase</span>())'],
+             ['        })', 'Item = Option<char>'],
+             ['        .<span class="fn">collect</span>()'],
+             ['}']] },
+    { chip: '? on the collected result',
+      code: [['<span class="kw">fn</span> <span class="fn">outside</span>(names: &amp;[<span class="ty">String</span>]) -&gt; <span class="ty">Option</span>&lt;<span class="ty">Vec</span>&lt;<span class="ty">char</span>&gt;&gt; {'],
+             ['    <span class="kw">let</span> firsts: <span class="ty">Option</span>&lt;<span class="ty">Vec</span>&lt;<span class="ty">char</span>&gt;&gt; = names.<span class="fn">iter</span>()', 'Item = &String'],
+             ['        .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())', 'Item = Option<char>'],
+             ['        .<span class="fn">collect</span>();'],
+             ['    <span class="kw">let</span> firsts = firsts?;', 'None leaves the function'],
+             ['    <span class="ty">Some</span>(firsts.<span class="fn">iter</span>().<span class="fn">map</span>(|c| c.<span class="fn">to_ascii_uppercase</span>()).<span class="fn">collect</span>())'],
+             ['}']] }
+  ];
+  let vi = 0, di = 1;
+  function draw() {
+    const v = variants[vi], d = sets[di];
+    document.getElementById('code').innerHTML = Stacks.code(v.code, 52);
+    const iter = { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: d.vals.map(x => C(x, '&String', 'borrow')) };
+    let model, rule;
+    if (vi === 0) {
+      const cells = d.ch.map(c => c ? box(`Some('${c.toUpperCase()}')`, 'Option<char>') : box('None', 'Option<char>'));
+      model = { stages: [iter, { label: '.map(… ? …)', hint: 'Item = Option<char>', cells }],
+                result: { name: 'inside(&names)', type: 'Vec<Option<char>>', cells } };
+      rule = d.empty < 0 ? 'No empty name, so <code>?</code> never fires and every cell is <code>Some</code>.'
+        : 'For the empty name, <code>?</code> returns <code>None</code> from <b>the closure</b>: that one cell is <code>None</code>, and the chain carries on to "carol".';
+    } else {
+      const cells = d.empty < 0 ? d.ch.map(c => box(`Some('${c}')`, 'Option<char>'))
+        : [box("Some('a')", 'Option<char>'), box('None', 'Option<char>'), NEVER];
+      if (d.empty >= 0) iter.cells[2] = NEVER;
+      const value = d.empty < 0 ? box("Some(['A', 'B', 'C'])", 'Option<Vec<char>>') : box('None', 'Option<Vec<char>>');
+      model = { stages: [iter, { label: '.map(first char)', hint: 'Item = Option<char>', cells }],
+                result: { name: 'outside(&names)', type: 'Option<Vec<char>>', value } };
+      rule = d.empty < 0 ? '<code>firsts</code> is <code>Some</code>, so <code>?</code> unwraps it and the function goes on to uppercase the letters.'
+        : '<code>collect</code> gives <code>None</code>, and <code>firsts?</code> returns <code>None</code> from <b>the whole function</b>. The uppercase line never runs.';
+    }
+    document.getElementById('rule').innerHTML = rule;
+    Stacks.render(document.getElementById('v'), {
+      W: 760, gap: 30, resultW: 210,
+      desc: `${v.chip}, with names ${d.chip}.`,
+      source: { name: 'names', type: 'Vec<String>', state: 'free', cells: d.vals.map(x => C(x, 'String', 'own')) },
+      ...model
+    });
+  }
+  Stacks.chips(document.getElementById('pick'), '', variants.map(v => v.chip), 0, i => { vi = i; draw(); });
+  Stacks.chips(document.getElementById('data'), 'names', sets.map(s => s.chip), 1, i => { di = i; draw(); });
+</script>
+</body>
+</html>

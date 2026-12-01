@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>20. Converting between boxes</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  // Colour follows the outermost box: full = green, empty = grey, Err = red.
+  const box = (v, t) => C(v, t, v === 'None' ? 'none' : v.startsWith('Err') ? 'err' : 'box-own');
+  const names = ['"alice"', '""', '"carol"'];
+  const RT = 'Result<char, String>', OT = 'Option<char>';
+  const results = ["Ok('a')", 'Err("empty name")', "Ok('c')"].map(v => box(v, RT));
+  const options = ["Some('a')", 'None', "Some('c')"].map(v => box(v, OT));
+  const namesSrc = { name: 'names', type: 'Vec<String>', state: 'borrowed', cells: names.map(x => C(x, 'String', 'own')) };
+  const iter = { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: names.map(x => C(x, '&String', 'borrow')) };
+  const head = '<span class="kw">let</span> out = names.<span class="fn">iter</span>()';
+  const variants = [
+    { chip: 'Result → Option: .ok()', model: { source: namesSrc, stages: [iter,
+        { label: '.map(first_or_err)', hint: 'Item = ' + RT, cells: results },
+        { label: '.map(|r| r.ok())', hint: 'Item = ' + OT, cells: ["Some('a')", 'None', "Some('c')"].map(v => box(v, OT)) }] },
+      code: [[head, 'Item = &String'], ['    .<span class="fn">map</span>(first_or_err)', 'Item = ' + RT], ['    .<span class="fn">map</span>(|r| r.<span class="fn">ok</span>())', 'Item = ' + OT]],
+      rule: '<b>ok()</b> keeps the value and throws the reason away: <code>Err("empty name")</code> becomes a plain <code>None</code>.' },
+    { chip: 'Result → Option: .err()', model: { source: namesSrc, stages: [iter,
+        { label: '.map(first_or_err)', hint: 'Item = ' + RT, cells: results },
+        { label: '.map(|r| r.err())', hint: 'Item = Option<String>', cells: ['None', 'Some("empty name")', 'None'].map(v => box(v, 'Option<String>')) }] },
+      code: [[head, 'Item = &String'], ['    .<span class="fn">map</span>(first_or_err)', 'Item = ' + RT], ['    .<span class="fn">map</span>(|r| r.<span class="fn">err</span>())', 'Item = Option<String>']],
+      rule: '<b>err()</b> is the mirror image: only the reason survives, and every good value becomes <code>None</code>.' },
+    { chip: 'Option → Result: .ok_or(…)', model: { source: namesSrc, stages: [iter,
+        { label: '.map(first char)', hint: 'Item = ' + OT, cells: options },
+        { label: '.map(|o| o.ok_or(…))', hint: 'Item = Result<char, &str>', cells: ["Ok('a')", 'Err("empty name")', "Ok('c')"].map(v => box(v, 'Result<char, &str>')) }] },
+      code: [[head, 'Item = &String'], ['    .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())', 'Item = ' + OT], ['    .<span class="fn">map</span>(|o| o.<span class="fn">ok_or</span>(<span class="str">"empty name"</span>))', 'Item = Result<char, &str>']],
+      rule: '<b>ok_or</b> goes the other way: it attaches a reason to each empty box. (<code>ok_or_else</code> does the same, but only builds the reason when it is needed.)' },
+    { chip: 'inside out: .transpose()', model: {
+        source: { name: 'parsed', type: 'Vec<Option<Result<u32, String>>>', state: 'moved', cells: ['Some(Ok(5))', 'None', 'Some(Err("not a number"))'].map(v => C(v, 'Option<Result<…>>', 'moved')) },
+        stages: [
+          { label: '.into_iter()', hint: 'Item = Option<Result<u32, String>>', arrow: 'own', cells: ['Some(Ok(5))', 'None', 'Some(Err("not a number"))'].map(v => box(v, 'Option<Result<u32, String>>')) },
+          { label: '.map(|o| o.transpose())', hint: 'Item = Result<Option<u32>, String>', cells: ['Ok(Some(5))', 'Ok(None)', 'Err("not a number")'].map(v => box(v, 'Result<Option<u32>, String>')) }] },
+      code: [['<span class="kw">let</span> out = parsed.<span class="fn">into_iter</span>()', 'Item = Option<Result<u32, String>>'], ['    .<span class="fn">map</span>(|o| o.<span class="fn">transpose</span>())', 'Item = Result<Option<u32>, String>']],
+      rule: '<b>transpose</b> swaps the outer and inner boxes. An empty outer box becomes <code>Ok(None)</code>, a full one, because "nothing there" is not an error. Only a real <code>Err</code> stays an error, now on the outside.' }
+  ];
+  Stacks.chips(document.getElementById('pick'), '', variants.map(v => v.chip), 0, i => {
+    const v = variants[i];
+    document.getElementById('code').innerHTML = Stacks.code(v.code, i === 3 ? 44 : 56);
+    document.getElementById('rule').innerHTML = v.rule;
+    Stacks.render(document.getElementById('v'), {
+      W: 760, gap: 30, ...(i === 3 ? { colWs: [210, 230, 230] } : {}),
+      desc: `${v.chip}: ${v.model.stages[v.model.stages.length - 1].cells.map(c => c.v).join(', ')}.`,
+      ...v.model
+    });
+  });
+</script>
+</body>
+</html>

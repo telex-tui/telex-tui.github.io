@@ -93,6 +93,51 @@
       <figure class="embed">
         <iframe src="../assets/iterator-stacks/12-result.html" title="Result: Boxes that carry a reason, collected into one Result, stopping at the first Err" height="620" loading="lazy"></iframe>
       </figure>
+
+      <h2>13. next() speaks Option</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/13-next-speaks-option.html" title="next() speaks Option: Call next() by hand and watch it hand out Some, then None" height="610" loading="lazy"></iframe>
+      </figure>
+
+      <h2>14. An Option is a tiny stack</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/14-option-is-a-tiny-stack.html" title="An Option is a tiny stack: Some is a stack of one and None a stack of zero" height="400" loading="lazy"></iframe>
+      </figure>
+
+      <h2>15. flatten</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/15-flatten.html" title="flatten: map then flatten pours each box out, the same as filter_map" height="540" loading="lazy"></iframe>
+      </figure>
+
+      <h2>16. Two kinds of map</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/16-two-kinds-of-map.html" title="Two kinds of map: Iterator::map works on the stack, Option::map inside one box" height="560" loading="lazy"></iframe>
+      </figure>
+
+      <h2>17. Working inside the box</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/17-inside-the-box.html" title="Working inside the box: map, unwrap_or, filter, and_then and is_some on each box" height="520" loading="lazy"></iframe>
+      </figure>
+
+      <h2>18. ? in a closure</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/18-question-mark-in-a-closure.html" title="? in a closure: ? inside a closure leaves the closure; on the result it leaves the function" height="660" loading="lazy"></iframe>
+      </figure>
+
+      <h2>19. Stop, drop or keep</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/19-keeping-the-errors.html" title="Stop, drop or keep: Three ways to handle errors in a stack: collect, filter_map(Result::ok), partition" height="740" loading="lazy"></iframe>
+      </figure>
+
+      <h2>20. Converting between boxes</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/20-converting-boxes.html" title="Converting between boxes: ok, err, ok_or and transpose" height="550" loading="lazy"></iframe>
+      </figure>
+
+      <h2>21. Early exit while consuming</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/21-early-exit.html" title="Early exit while consuming: sum and try_fold into a Result stop at the first Err" height="580" loading="lazy"></iframe>
+      </figure>
     </article>
   </main>
 
