@@ -8,30 +8,29 @@
 </head>
 <body>
 <div class="wrap">
-<div class="chips"><button type="button" id="pull">call it.next()</button><button type="button" id="reset">start again</button></div>
+<div class="chips"><span>step</span><button type="button" id="pull">call it.next()</button><button type="button" id="reset">start again</button></div>
 <pre id="code"></pre>
 <svg class="stacks" id="v"></svg>
 <div class="rule" id="rule"></div>
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
   const vals = ['"alice"', '"bob"', '"carol"'];
   const T = 'Option<&String>';
   let calls = 0;
   function draw() {
     const lines = [['<span class="kw">let</span> <span class="kw">mut</span> it = names.<span class="fn">iter</span>();', 'Item = &String']];
-    const answers = [...vals.map(v => `Some(${v})`), 'None'];
-    for (let i = 0; i < calls; i++) lines.push(['it.<span class="fn">next</span>();', answers[i]]);
-    document.getElementById('code').innerHTML = Stacks.code(lines, 32);
+    for (let i = 0; i < calls; i++) lines.push(['it.<span class="fn">next</span>();', T]);
+    Stacks.code(document.getElementById('code'), lines, 32);
     const out = [];
-    for (let i = 0; i < calls; i++) out.push(i < 3 ? C(`Some(${vals[i]})`, T, 'box-borrow') : C('None', T, 'none'));
+    for (let i = 0; i < calls; i++) out.push(i < 3 ? C(`Some(${vals[i]})`, T, 'box-own') : C('None', T, 'none'));
     Stacks.render(document.getElementById('v'), {
       rows: 4, resultW: 220,
-      desc: `it.next() called ${calls} times. It has returned ${answers.slice(0, calls).join(', ') || 'nothing yet'}.`,
+      desc: `it.next() called ${calls} times. It has returned ${out.map(c => c.v).join(', ') || 'nothing yet'}.`,
       source: { name: 'names', type: 'Vec<String>', state: 'borrowed', cells: vals.map(x => C(x, 'String', 'own')) },
-      stages: [{ label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map((x, i) => i < calls ? C(x, '&String', 'borrow') : null) }],
-      result: { name: 'it.next()', type: 'returns ' + T, cells: out }
+      stages: [{ label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map((x, i) => i < calls ? C(x, '&String', 'borrow') : C('', '', 'pending')) }],
+      result: { name: 'it.next()', type: 'one Option<&String> per call', cells: out }
     });
     document.getElementById('rule').innerHTML = calls < 4
       ? 'Each call to <code>next()</code> hands out one item, already in a box: <code>Some(item)</code>.'

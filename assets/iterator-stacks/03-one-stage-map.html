@@ -11,30 +11,32 @@
 <div class="chips" id="pick"></div>
 <pre id="code"></pre>
 <svg class="stacks" id="v"></svg>
+<div class="rule"><b>map</b> makes one new value from each item, using the borrowed one. <code>names</code> is untouched, and free again once <code>out</code> owns its values.</div>
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
   const vals = ['"alice"', '"bob"', '"carol"'];
   const variants = [
-    { chip: 'name.len()', item: 'usize', out: ['5', '3', '5'] },
-    { chip: 'name.to_uppercase()', item: 'String', out: ['"ALICE"', '"BOB"', '"CAROL"'] },
-    { chip: 'name.clone()', item: 'String', out: ['"alice"', '"bob"', '"carol"'] }
+    { chip: 'name.len()', label: '.map(len)', code: 'name.<span class="fn">len</span>()', item: 'usize', out: ['5', '3', '5'] },
+    { chip: 'name.to_uppercase()', label: '.map(upper)', code: 'name.<span class="fn">to_uppercase</span>()', item: 'String', out: ['"ALICE"', '"BOB"', '"CAROL"'] },
+    { chip: 'name.clone()', label: '.map(clone)', code: 'name.<span class="fn">clone</span>()', item: 'String', out: ['"alice"', '"bob"', '"carol"'] }
   ];
-  const hl = s => s.replace(/(\w+)\(\)/, '<span class="fn">$1</span>()');
   Stacks.chips(document.getElementById('pick'), 'closure', variants.map(v => v.chip), 0, i => {
     const v = variants[i];
-    const pad = ' '.repeat(Math.max(1, 44 - 18 - v.chip.length));
-    document.getElementById('code').innerHTML =
-      '<span class="kw">let</span> it = names.<span class="fn">iter</span>()' + ' '.repeat(23) + '<span class="cm">// Item = &amp;String</span>\n' +
-      `    .<span class="fn">map</span>(|name| ${hl(v.chip)});${pad}<span class="cm">// Item = ${v.item}</span>`;
+    Stacks.code(document.getElementById('code'), [
+      [`<span class="kw">let</span> out: <span class="ty">Vec</span>&lt;<span class="ty">${v.item}</span>&gt; = names.<span class="fn">iter</span>()`, 'Item = &String'],
+      [`    .<span class="fn">map</span>(|name| ${v.code})`, 'Item = ' + v.item],
+      ['    .<span class="fn">collect</span>();', `Vec<${v.item}>`]
+    ], 42);
     Stacks.render(document.getElementById('v'), {
-      desc: `names, then .iter() handing out &String, then .map(|name| ${v.chip}) making new ${v.item} values: ${v.out.join(', ')}.`,
-      source: { name: 'names', type: 'Vec<String>', state: 'borrowed', cells: vals.map(x => C(x, 'String', 'own')) },
+      desc: `names, then .iter() handing out &String, then ${v.label} making new ${v.item} values: ${v.out.join(', ')}, collected into out.`,
+      source: { name: 'names', type: 'Vec<String>', state: 'free', cells: vals.map(x => C(x, 'String', 'own')) },
       stages: [
         { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map(x => C(x, '&String', 'borrow')) },
-        { label: `.map(|name| ${v.chip})`, hint: 'Item = ' + v.item, cells: v.out.map(x => C(x, v.item, 'own')) }
-      ]
+        { label: v.label, hint: 'Item = ' + v.item, cells: v.out.map(x => C(x, v.item, 'own')) }
+      ],
+      result: { name: 'out', type: `Vec<${v.item}>`, cells: v.out.map(x => C(x, v.item, 'own')) }
     });
   });
 </script>

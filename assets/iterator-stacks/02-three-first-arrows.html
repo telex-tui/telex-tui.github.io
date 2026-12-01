@@ -15,28 +15,29 @@
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
   const vals = ['"alice"', '"bob"', '"carol"'];
+  const pill = 'The pill shows <code>names</code> after this statement, while <code>items</code> lives. ';
   const variants = [
-    { chip: '.iter()', arrow: 'borrow', state: 'borrowed', item: '&String', k: 'borrow', src: 'own',
-      code: '<span class="kw">let</span> it = names.<span class="fn">iter</span>();          <span class="cm">// Item = &amp;String</span>',
-      rule: '<b>Borrowed.</b> <code>names</code> keeps its strings and can still be read, but not changed, while <code>it</code> exists.' },
-    { chip: '.iter_mut()', arrow: 'mut', state: 'mut', item: '&mut String', k: 'mut', src: 'own',
-      code: '<span class="kw">let</span> it = names.<span class="fn">iter_mut</span>();      <span class="cm">// Item = &amp;mut String</span>',
-      rule: '<b>Mutably borrowed.</b> <code>names</code> keeps its strings, but nothing else can read or change it while <code>it</code> exists.' },
-    { chip: '.into_iter()', arrow: 'own', state: 'moved', item: 'String', k: 'own', src: 'moved',
-      code: '<span class="kw">let</span> it = names.<span class="fn">into_iter</span>();     <span class="cm">// Item = String</span>',
-      rule: '<b>Moved.</b> The strings now belong to <code>it</code>. Using <code>names</code> afterwards is <span class="bad">error[E0382]</span>: borrow of moved value.' }
+    { chip: '.iter()', fn: 'iter', arrow: 'borrow', state: 'borrowed', item: '&String', k: 'borrow', src: 'own',
+      rule: pill + '<b>Borrowed:</b> it still holds its strings and can be read, but not changed.' },
+    { chip: '.iter_mut()', fn: 'iter_mut', arrow: 'mut', state: 'mut', item: '&mut String', k: 'mut', src: 'own',
+      rule: pill + '<b>Mutably borrowed:</b> it still holds its strings, but nothing else can read or change it.' },
+    { chip: '.into_iter()', fn: 'into_iter', arrow: 'own', state: 'moved', item: 'String', k: 'own', src: 'moved',
+      rule: pill + '<b>Moved:</b> the strings now belong to <code>items</code>. Using <code>names</code> afterwards is <span class="bad">error[E0382]</span>: borrow of moved value.' }
   ];
   Stacks.chips(document.getElementById('pick'), 'first arrow', variants.map(v => v.chip), 0, i => {
     const v = variants[i];
-    document.getElementById('code').innerHTML = v.code;
+    Stacks.code(document.getElementById('code'), [
+      [`<span class="kw">let</span> items: <span class="ty">Vec</span>&lt;${Stacks.esc(v.item).replace('String', '<span class="ty">String</span>')}&gt; = names.<span class="fn">${v.fn}</span>()`, 'Item = ' + v.item],
+      ['    .<span class="fn">collect</span>();', `Vec<${v.item}>`]
+    ], 46);
     document.getElementById('rule').innerHTML = v.rule;
     Stacks.render(document.getElementById('v'), {
-      W: 680, colW: 200, gap: 70,
-      desc: `names, a Vec of three Strings, then ${v.chip}, which hands out ${v.item}. names is now ${v.state === 'mut' ? 'mutably borrowed' : v.state}.`,
+      desc: `names, a Vec of three Strings, then ${v.chip}, which hands out ${v.item}, collected into items. names is now ${v.state === 'mut' ? 'mutably borrowed' : v.state}.`,
       source: { name: 'names', type: 'Vec<String>', state: v.state, cells: vals.map(x => C(x, 'String', v.src)) },
-      stages: [{ label: v.chip, hint: 'Item = ' + v.item, arrow: v.arrow, cells: vals.map(x => C(x, v.item, v.k)) }]
+      stages: [{ label: v.chip, hint: 'Item = ' + v.item, arrow: v.arrow, cells: vals.map(x => C(x, v.item, v.k)) }],
+      result: { name: 'items', type: `Vec<${v.item}>`, cells: vals.map(x => C(x, v.item, v.k)) }
     });
   });
 </script>

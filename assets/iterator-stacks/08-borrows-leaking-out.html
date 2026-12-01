@@ -15,43 +15,40 @@
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
   const vals = ['"alice"', '"bob"', '"carol"'];
-  const kept = (k, t) => vals.map(x => x === '"bob"' ? C('', '', 'gap') : C(x, t, k));
+  const filtered = vals.map(x => x === '"bob"' ? C('', '', 'gap') : C(x, '&String', 'borrow'));
+  const tail = [['names.<span class="fn">clear</span>();'], ['<span class="mac">println!</span>(<span class="str">"{:?}"</span>, long);']];
   const variants = [
     { chip: 'collect the borrows',
-      code: '<span class="kw">let</span> long: <span class="ty">Vec</span>&lt;&amp;<span class="ty">String</span>&gt; = names.<span class="fn">iter</span>()\n' +
-            '    .<span class="fn">filter</span>(|name| name.<span class="fn">len</span>() &gt; <span class="num">3</span>)\n' +
-            '    .<span class="fn">collect</span>();\n' +
-            'names.<span class="fn">clear</span>();\n' +
-            '<span class="mac">println!</span>(<span class="str">"{:?}"</span>, long);',
-      stages: [{ label: '.filter(> 3)', hint: 'Item = &String', cells: kept('borrow', '&String') }],
+      code: [['<span class="kw">let</span> long: <span class="ty">Vec</span>&lt;&amp;<span class="ty">String</span>&gt; = names.<span class="fn">iter</span>()', 'Item = &String'],
+             ['    .<span class="fn">filter</span>(|name| name.<span class="fn">len</span>() &gt; <span class="num">3</span>)', 'Item = &String'],
+             ['    .<span class="fn">collect</span>();', 'Vec<&String>'], ...tail],
+      stages: [{ label: '.filter(len > 3)', hint: 'Item = &String', cells: filtered }],
       result: { name: 'long', type: 'Vec<&String>', cells: ['"alice"', '"carol"'].map(x => C(x, '&String', 'borrow')) },
-      state: 'borrowed',
-      rule: '<code>long</code> still points into <code>names</code>, so <code>names.clear()</code> is <span class="bad">error[E0502]</span>: cannot borrow <code>names</code> as mutable because it is also borrowed as immutable.' },
+      state: 'borrowed', spanTo: 3,
+      rule: 'The pill shows <code>names</code> after the <code>let long</code> statement. <code>long</code> still points into <code>names</code>, so <code>names.clear()</code> is <span class="bad">error[E0502]</span>: cannot borrow <code>names</code> as mutable because it is also borrowed as immutable.' },
     { chip: 'clone them first',
-      code: '<span class="kw">let</span> long: <span class="ty">Vec</span>&lt;<span class="ty">String</span>&gt; = names.<span class="fn">iter</span>()\n' +
-            '    .<span class="fn">filter</span>(|name| name.<span class="fn">len</span>() &gt; <span class="num">3</span>)\n' +
-            '    .<span class="fn">cloned</span>()\n' +
-            '    .<span class="fn">collect</span>();\n' +
-            'names.<span class="fn">clear</span>();\n' +
-            '<span class="mac">println!</span>(<span class="str">"{:?}"</span>, long);',
-      stages: [{ label: '.filter(> 3)', hint: 'Item = &String', cells: kept('borrow', '&String') },
-               { label: '.cloned()', hint: 'Item = String', cells: vals.map(x => x === '"bob"' ? null : C(x, 'String', 'own')) }],
+      code: [['<span class="kw">let</span> long: <span class="ty">Vec</span>&lt;<span class="ty">String</span>&gt; = names.<span class="fn">iter</span>()', 'Item = &String'],
+             ['    .<span class="fn">filter</span>(|name| name.<span class="fn">len</span>() &gt; <span class="num">3</span>)', 'Item = &String'],
+             ['    .<span class="fn">cloned</span>()', 'Item = String'],
+             ['    .<span class="fn">collect</span>();', 'Vec<String>'], ...tail],
+      stages: [{ label: '.filter(len > 3)', hint: 'Item = &String', cells: filtered },
+               { label: '.cloned()', hint: 'Item = String', cells: vals.map(x => x === '"bob"' ? C('', '', 'blank') : C(x, 'String', 'own')) }],
       result: { name: 'long', type: 'Vec<String>', cells: ['"alice"', '"carol"'].map(x => C(x, 'String', 'own')) },
-      state: 'free',
-      rule: '<code>long</code> owns copies, so nothing points into <code>names</code> any more. <span class="ok">It compiles</span>: <code>names.clear()</code> runs, and <code>long</code> still prints <code>["alice", "carol"]</code>.' }
+      state: 'free', spanTo: 2,
+      rule: 'The pill shows <code>names</code> after the <code>let long</code> statement. <code>long</code> owns copies, so nothing points into <code>names</code> any more. <span class="ok">It compiles</span>: <code>names.clear()</code> runs, and <code>long</code> still prints <code>["alice", "carol"]</code>.' }
   ];
-  Stacks.chips(document.getElementById('pick'), '', variants.map(v => v.chip), 0, i => {
+  Stacks.chips(document.getElementById('pick'), 'chain', variants.map(v => v.chip), 0, i => {
     const v = variants[i];
-    document.getElementById('code').innerHTML = v.code;
+    Stacks.code(document.getElementById('code'), v.code, 46);
     document.getElementById('rule').innerHTML = v.rule;
     Stacks.render(document.getElementById('v'), {
-      desc: `names, then .iter(), then filter keeping alice and carol, ${i ? 'then cloned, ' : ''}collected into long, a ${v.result.type}. names is ${v.state} afterwards.`,
+      desc: `names, then .iter(), then .filter(len > 3) keeping alice and carol, ${i ? 'then .cloned(), ' : ''}collected into long, a ${v.result.type}. names is ${v.state} afterwards.`,
       source: { name: 'names', type: 'Vec<String>', state: v.state, cells: vals.map(x => C(x, 'String', 'own')) },
       stages: [{ label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map(x => C(x, '&String', 'borrow')) }, ...v.stages],
       result: v.result,
-      spans: [{ from: 0, to: i ? 2 : 3, text: i ? 'the borrows stop at cloned' : 'the borrows reach all the way to long', cls: 'borrow' }]
+      spans: [{ from: 0, to: v.spanTo, text: i ? 'the borrows stop at .cloned()' : 'the borrows reach all the way into long', cls: 'borrow' }]
     });
   });
 </script>

@@ -8,17 +8,14 @@
 </head>
 <body>
 <div class="wrap">
-<div class="chips"><button type="button" id="pull">collect pulls the next item</button><button type="button" id="reset">start again</button></div>
-<pre><span class="kw">let</span> lengths: <span class="ty">Vec</span>&lt;<span class="ty">usize</span>&gt; = names.<span class="fn">iter</span>()   <span class="cm">// Item = &amp;String</span>
-    .<span class="fn">map</span>(|name| name.<span class="fn">len</span>())              <span class="cm">// Item = usize</span>
-    .<span class="fn">filter</span>(|len| *len &gt; <span class="num">3</span>)              <span class="cm">// Item = usize</span>
-    .<span class="fn">collect</span>();</pre>
+<div class="chips"><span>step</span><button type="button" id="pull">collect pulls the next item</button><button type="button" id="reset">start again</button></div>
+<pre id="code"></pre>
 <svg class="stacks" id="v"></svg>
 <div class="log" id="log"></div>
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
   const vals = ['"alice"', '"bob"', '"carol"'];
   const lens = ['5', '3', '5'];
   // What each pull does, in the order the closures really run.
@@ -28,10 +25,16 @@
     ['map("carol") → 5', 'filter(5) → keep, collect pushes 5'],
     ['iter has nothing left: next() → None', 'collect returns [5, 5], the borrow of names ends']
   ];
+  Stacks.code(document.getElementById('code'), [
+    ['<span class="kw">let</span> lengths: <span class="ty">Vec</span>&lt;<span class="ty">usize</span>&gt; = names.<span class="fn">iter</span>()', 'Item = &String'],
+    ['    .<span class="fn">map</span>(|name| name.<span class="fn">len</span>())', 'Item = usize'],
+    ['    .<span class="fn">filter</span>(|len| *len &gt; <span class="num">3</span>)', 'Item = usize'],
+    ['    .<span class="fn">collect</span>();', 'Vec<usize>']
+  ], 42);
   let step = 0;
   function draw() {
     const done = Math.min(step, 3);
-    const row = (i, cell) => i < done ? cell : null;
+    const row = (i, cell) => i < done ? cell : C('', '', 'pending');
     const result = [];
     for (let i = 0; i < done; i++) if (lens[i] !== '3') result.push(C(lens[i], 'usize', 'own'));
     Stacks.render(document.getElementById('v'), {
@@ -40,7 +43,7 @@
       stages: [
         { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map((x, i) => row(i, C(x, '&String', 'borrow'))) },
         { label: '.map(len)', hint: 'Item = usize', cells: lens.map((x, i) => row(i, C(x, 'usize', 'own'))) },
-        { label: '.filter(> 3)', hint: 'Item = usize', cells: lens.map((x, i) => row(i, x === '3' ? C('', '', 'gap') : C(x, 'usize', 'own'))) }
+        { label: '.filter(len > 3)', hint: 'Item = usize', cells: lens.map((x, i) => row(i, x === '3' ? C('', '', 'gap') : C(x, 'usize', 'own'))) }
       ],
       result: { name: 'lengths', type: 'Vec<usize>', cells: result }
     });

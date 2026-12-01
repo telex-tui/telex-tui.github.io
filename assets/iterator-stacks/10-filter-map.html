@@ -11,31 +11,37 @@
 <div class="chips" id="pick"></div>
 <pre id="code"></pre>
 <svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
   const vals = ['"alice"', '""', '"carol"'];
+  const box = v => C(v, 'Option<char>', v === 'None' ? 'none' : 'box-own');
+  const boxes = ["Some('a')", 'None', "Some('c')"].map(box);
   const variants = [
-    { chip: '.map(…)', fn: 'map', item: 'Option<char>', type: 'Vec<Option<char>>', pad: 13,
-      stage: [C("Some('a')", 'Option<char>', 'box-own'), C('None', 'Option<char>', 'none'), C("Some('c')", 'Option<char>', 'box-own')],
-      result: [C("Some('a')", 'Option<char>', 'box-own'), C('None', 'Option<char>', 'none'), C("Some('c')", 'Option<char>', 'box-own')] },
-    { chip: '.filter_map(…)', fn: 'filter_map', item: 'char', type: 'Vec<char>', pad: 6,
+    { chip: '.map(…)', fn: 'map', label: '.map(first_char)', item: 'Option<char>', type: 'Vec<Option<char>>',
+      stage: boxes, result: boxes,
+      rule: '<b>map</b> keeps every box, empty ones too: three boxes go into <code>firsts</code>.' },
+    { chip: '.filter_map(…)', fn: 'filter_map', label: '.filter_map(first_char)', item: 'char', type: 'Vec<char>',
       stage: [C("'a'", 'char', 'own'), C('', '', 'gap'), C("'c'", 'char', 'own')],
-      result: [C("'a'", 'char', 'own'), C("'c'", 'char', 'own')] }
+      result: [C("'a'", 'char', 'own'), C("'c'", 'char', 'own')],
+      rule: '<b>filter_map</b> opens each box on the way through and drops the empty ones: plain <code>char</code>s, with a gap where <code>None</code> was.' }
   ];
-  Stacks.chips(document.getElementById('pick'), 'stage', variants.map(v => v.chip), 0, i => {
+  Stacks.chips(document.getElementById('pick'), 'step', variants.map(v => v.chip), 0, i => {
     const v = variants[i];
-    document.getElementById('code').innerHTML =
-      `<span class="kw">let</span> firsts: <span class="ty">${Stacks.esc(v.type)}</span> = names.<span class="fn">iter</span>()` + ' '.repeat(i ? 14 : 6) + '<span class="cm">// Item = &amp;String</span>\n' +
-      `    .<span class="fn">${v.fn}</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())` + ' '.repeat(v.pad + 1) + `<span class="cm">// Item = ${Stacks.esc(v.item)}</span>\n` +
-      '    .<span class="fn">collect</span>();';
+    Stacks.code(document.getElementById('code'), [
+      [`<span class="kw">let</span> firsts: ${Stacks.esc(v.type).replace(/(Vec|Option|char)/g, '<span class="ty">$1</span>')} = names.<span class="fn">iter</span>()`, 'Item = &String'],
+      [`    .<span class="fn">${v.fn}</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())`, 'Item = ' + v.item],
+      ['    .<span class="fn">collect</span>();', v.type]
+    ], 50);
+    document.getElementById('rule').innerHTML = v.rule;
     Stacks.render(document.getElementById('v'), {
-      desc: `names with an empty string in the middle, then .iter(), then ${v.chip} on the first character, collected into a ${v.type}.`,
+      desc: `names with an empty string in the middle, then .iter(), then ${v.label}, collected into a ${v.type}.`,
       source: { name: 'names', type: 'Vec<String>', state: 'free', cells: vals.map(x => C(x, 'String', 'own')) },
       stages: [
         { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map(x => C(x, '&String', 'borrow')) },
-        { label: v.chip.replace('…', 'first char'), hint: 'Item = ' + v.item, cells: v.stage }
+        { label: v.label, hint: 'Item = ' + v.item, cells: v.stage }
       ],
       result: { name: 'firsts', type: v.type, cells: v.result }
     });

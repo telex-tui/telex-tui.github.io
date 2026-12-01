@@ -15,37 +15,37 @@
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
   const vals = ['"alice"', '"bob"', '"carol"'];
   const upper = ['"ALICE"', '"BOB"', '"CAROL"'];
   const variants = [
-    { chip: '.iter()', item: '&String', k: 'borrow', arrow: 'borrow', state: 'free', src: 'own',
-      rule: 'After the chain, <code>names</code> is <b>free</b> again: unchanged, and usable as before.' },
-    { chip: '.iter_mut()', item: '&mut String', k: 'mut', arrow: 'mut', state: 'free', src: 'own',
-      rule: 'After the chain, <code>names</code> is <b>free</b> again: the closure only read each string, so nothing changed.' },
-    { chip: '.into_iter()', item: 'String', k: 'own', arrow: 'own', state: 'moved', src: 'moved',
-      rule: 'After the chain, <code>names</code> is <b>gone</b>: its strings were moved into the chain and used up.' }
+    { chip: '.iter()', fn: 'iter', item: '&String', k: 'borrow', arrow: 'borrow', state: 'free', src: 'own',
+      rule: 'After this statement <code>names</code> is <b>free</b> again: unchanged, and usable as before.' },
+    { chip: '.iter_mut()', fn: 'iter_mut', item: '&mut String', k: 'mut', arrow: 'mut', state: 'free', src: 'own',
+      rule: 'After this statement <code>names</code> is <b>free</b> again: the closure only read each string, so nothing changed.' },
+    { chip: '.into_iter()', fn: 'into_iter', item: 'String', k: 'own', arrow: 'own', state: 'moved', src: 'moved',
+      rule: 'After this statement <code>names</code> is <b>moved</b>: its strings went into the chain and were used up.' }
   ];
   Stacks.chips(document.getElementById('pick'), 'first arrow', variants.map(v => v.chip), 0, i => {
     const v = variants[i];
-    const head = `<span class="kw">let</span> result: <span class="ty">Vec</span>&lt;<span class="ty">String</span>&gt; = names.<span class="fn">${v.chip.slice(1, -2)}</span>()`;
-    document.getElementById('code').innerHTML =
-      head + ' '.repeat(Math.max(1, 46 - (31 + v.chip.length))) + `<span class="cm">// Item = ${Stacks.esc(v.item)}</span>\n` +
-      '    .<span class="fn">map</span>(|name| name.<span class="fn">to_uppercase</span>())          <span class="cm">// Item = String</span>\n' +
-      '    .<span class="fn">filter</span>(|name| name.<span class="fn">len</span>() &gt; <span class="num">3</span>)            <span class="cm">// Item = String</span>\n' +
-      '    .<span class="fn">collect</span>();';
+    Stacks.code(document.getElementById('code'), [
+      [`<span class="kw">let</span> result: <span class="ty">Vec</span>&lt;<span class="ty">String</span>&gt; = names.<span class="fn">${v.fn}</span>()`, 'Item = ' + v.item],
+      ['    .<span class="fn">map</span>(|name| name.<span class="fn">to_uppercase</span>())', 'Item = String'],
+      ['    .<span class="fn">filter</span>(|name| name.<span class="fn">len</span>() &gt; <span class="num">3</span>)', 'Item = String'],
+      ['    .<span class="fn">collect</span>();', 'Vec<String>']
+    ], 48);
     document.getElementById('rule').innerHTML = v.rule;
     Stacks.render(document.getElementById('v'), {
-      desc: `names, then ${v.chip} handing out ${v.item}, then map to uppercase Strings, filter keeping ALICE and CAROL, collected into result. Only the first arrow differs between choices; names ends ${v.state}.`,
+      desc: `names, then ${v.chip} handing out ${v.item}, then .map(upper), then .filter(len > 3) keeping ALICE and CAROL, collected into result. Only the first arrow differs between choices; names ends ${v.state}.`,
       source: { name: 'names', type: 'Vec<String>', state: v.state, cells: vals.map(x => C(x, 'String', v.src)) },
       stages: [
         { label: v.chip, hint: 'Item = ' + v.item, arrow: v.arrow, cells: vals.map(x => C(x, v.item, v.k)) },
         { label: '.map(upper)', hint: 'Item = String', cells: upper.map(x => C(x, 'String', 'own')) },
-        { label: '.filter(> 3)', hint: 'Item = String', cells: upper.map(x => x === '"BOB"' ? C('', '', 'gap') : C(x, 'String', 'own')) }
+        { label: '.filter(len > 3)', hint: 'Item = String', cells: upper.map(x => x === '"BOB"' ? C('', '', 'gap') : C(x, 'String', 'own')) }
       ],
       result: { name: 'result', type: 'Vec<String>', cells: ['"ALICE"', '"CAROL"'].map(x => C(x, 'String', 'own')) },
       spans: [
-        { from: 0, to: 1, text: 'decides what happens to names', cls: v.k === 'own' ? '' : 'borrow' },
+        { from: 0, to: 1, text: 'decides what happens to names', cls: v.arrow },
         { from: 2, to: 4, text: 'new values: the same whichever you pick' }
       ]
     });
