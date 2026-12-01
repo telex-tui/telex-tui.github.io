@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>16. Two kinds of map</title>
+<link rel="stylesheet" href="stacks.css">
+<style>
+  .hl { background: rgba(88, 166, 255, .16); border-radius: 3px; outline: 1px solid rgba(88, 166, 255, .5); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const vals = ['"alice"', '""', '"carol"'];
+  const variants = [
+    { chip: 'Iterator::map', outer: true,
+      rule: '<b>Iterator::map</b> works on the stack. Its closure gets each cell, box and all (<code>first: Option&lt;char&gt;</code>), so it ran <b>3</b> times, once for the empty box too.' },
+    { chip: 'Option::map', outer: false,
+      rule: '<b>Option::map</b> works inside one box. Its closure gets what is in the box (<code>c: char</code>), so it ran only <b>2</b> times: an empty box stays <code>None</code> without calling it.' }
+  ];
+  Stacks.chips(document.getElementById('pick'), 'highlight', variants.map(v => v.chip), 0, i => {
+    const v = variants[i];
+    const outer = v.outer ? ['<span class="hl">', '</span>'] : ['', ''];
+    const inner = v.outer ? ['', ''] : ['<span class="hl">', '</span>'];
+    document.getElementById('code').innerHTML = Stacks.code([
+      ['<span class="kw">let</span> upper: <span class="ty">Vec</span>&lt;<span class="ty">Option</span>&lt;<span class="ty">char</span>&gt;&gt; = names.<span class="fn">iter</span>()', 'Item = &String'],
+      ['    .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())', 'Item = Option<char>'],
+      [`    ${outer[0]}.<span class="fn">map</span>(|first|${outer[1]} first${inner[0]}.<span class="fn">map</span>(|c| c.<span class="fn">to_ascii_uppercase</span>())${inner[1]})`, 'Item = Option<char>'],
+      ['    .<span class="fn">collect</span>();']
+    ], 62);
+    document.getElementById('rule').innerHTML = v.rule;
+    Stacks.render(document.getElementById('v'), {
+      desc: 'names with an empty string in the middle, then the first character in a box, then a map over the stack whose closure maps inside each box to uppercase: Some(A), None, Some(C).',
+      source: { name: 'names', type: 'Vec<String>', state: 'free', cells: vals.map(x => C(x, 'String', 'own')) },
+      stages: [
+        { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map(x => C(x, '&String', 'borrow')) },
+        { label: '.map(first char)', hint: 'Item = Option<char>', cells: [C("Some('a')", 'Option<char>', 'box-own'), C('None', 'Option<char>', 'none'), C("Some('c')", 'Option<char>', 'box-own')] },
+        { label: '.map(first.map(upper))', hint: 'Item = Option<char>', cells: [C("Some('A')", 'Option<char>', 'box-own'), C('None', 'Option<char>', 'none'), C("Some('C')", 'Option<char>', 'box-own')] }
+      ],
+      result: { name: 'upper', type: 'Vec<Option<char>>', cells: [C("Some('A')", 'Option<char>', 'box-own'), C('None', 'Option<char>', 'none'), C("Some('C')", 'Option<char>', 'box-own')] }
+    });
+  });
+</script>
+</body>
+</html>

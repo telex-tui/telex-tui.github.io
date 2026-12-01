@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>19. Stop, drop or keep</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<div class="chips" id="data"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const NEVER = C('', '', 'never');
+  const T = 'Result<char, String>';
+  const ERR = 'Err("empty name")';
+  const sets = [
+    { chip: '"alice", "", "carol"', vals: ['"alice"', '""', '"carol"'], out: ["Ok('a')", ERR, "Ok('c')"] },
+    { chip: '"", "bob", ""', vals: ['""', '"bob"', '""'], out: [ERR, "Ok('b')", ERR] }
+  ];
+  const cell = v => C(v, T, v.startsWith('Err') ? 'err' : 'box-own');
+  const fnDef = ['<span class="kw">fn</span> <span class="fn">first_or_err</span>(name: &amp;<span class="ty">String</span>) -&gt; <span class="ty">Result</span>&lt;<span class="ty">char</span>, <span class="ty">String</span>&gt; {\n' +
+                 '    name.<span class="fn">chars</span>().<span class="fn">next</span>().<span class="fn">ok_or_else</span>(|| <span class="mac">format!</span>(<span class="str">"empty name"</span>))\n}\n'];
+  const mapLine = ['    .<span class="fn">map</span>(first_or_err)', 'Item = ' + T];
+  const variants = [
+    { chip: 'stop', code: [['<span class="kw">let</span> all: <span class="ty">Result</span>&lt;<span class="ty">Vec</span>&lt;<span class="ty">char</span>&gt;, <span class="ty">String</span>&gt; = names.<span class="fn">iter</span>()', 'Item = &String'], mapLine, ['    .<span class="fn">collect</span>();']] },
+    { chip: 'drop', code: [['<span class="kw">let</span> good: <span class="ty">Vec</span>&lt;<span class="ty">char</span>&gt; = names.<span class="fn">iter</span>()', 'Item = &String'], mapLine, ['    .<span class="fn">filter_map</span>(<span class="ty">Result</span>::ok)', 'Item = char'], ['    .<span class="fn">collect</span>();']] },
+    { chip: 'keep', code: [['<span class="kw">let</span> (oks, errs): (<span class="ty">Vec</span>&lt;_&gt;, <span class="ty">Vec</span>&lt;_&gt;) = names.<span class="fn">iter</span>()', 'Item = &String'], mapLine, ['    .<span class="fn">partition</span>(|r| r.<span class="fn">is_ok</span>());']] }
+  ];
+  let vi = 0, di = 0;
+  function draw() {
+    const v = variants[vi], d = sets[di];
+    document.getElementById('code').innerHTML = fnDef + Stacks.code(v.code, 58);
+    const src = { name: 'names', type: 'Vec<String>', state: 'free', cells: d.vals.map(x => C(x, 'String', 'own')) };
+    const firstErr = d.out.findIndex(o => o.startsWith('Err'));
+    let m, rule;
+    if (vi === 0) {
+      const ran = j => j <= firstErr;
+      m = { stages: [{ label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: d.vals.map((x, j) => ran(j) ? C(x, '&String', 'borrow') : NEVER) },
+                     { label: '.map(first_or_err)', hint: 'Item = ' + T, cells: d.out.map((o, j) => ran(j) ? cell(o) : NEVER) }],
+            result: { name: 'all', type: 'Result<Vec<char>, String>', value: C(ERR, 'Result<Vec<char>, String>', 'err') },
+            W: 760, gap: 28, resultW: 210 };
+      rule = `<b>Stop</b> at the first <code>Err</code> and hand it back. You learn what went wrong first, and nothing after it is looked at: here the closure ran ${firstErr + 1} time${firstErr ? 's' : ''}.`;
+    } else if (vi === 1) {
+      const good = d.out.filter(o => o.startsWith('Ok')).map(o => C(o.slice(3, -1), 'char', 'own'));
+      m = { stages: [{ label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: d.vals.map(x => C(x, '&String', 'borrow')) },
+                     { label: '.map(first_or_err)', hint: 'Item = ' + T, cells: d.out.map(cell) },
+                     { label: '.filter_map(Result::ok)', hint: 'Item = char', cells: d.out.map(o => o.startsWith('Ok') ? C(o.slice(3, -1), 'char', 'own') : C('', '', 'gap')) }],
+            result: { name: 'good', type: 'Vec<char>', cells: good },
+            W: 760, gap: 26, colWs: [112, 112, 162, 162, 108] };
+      rule = '<b>Drop</b> the errors without a word: <code>Result::ok</code> turns each <code>Err</code> into <code>None</code>, and <code>filter_map</code> leaves a gap. Every name is looked at.';
+    } else {
+      const oks = d.out.filter(o => o.startsWith('Ok')).map(cell), errs = d.out.filter(o => o.startsWith('Err')).map(cell);
+      m = { stages: [{ label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: d.vals.map(x => C(x, '&String', 'borrow')) },
+                     { label: '.map(first_or_err)', hint: 'Item = ' + T, cells: d.out.map(cell) }],
+            result: { name: '(oks, errs)', type: 'two Vec<Result<char, String>>', cells: [C('oks', '', 'label'), ...oks, C('errs', '', 'label'), ...errs] },
+            rows: 5, W: 760, gap: 28, resultW: 210 };
+      rule = '<b>Keep</b> everything, sorted into two piles. Every name is looked at, and every error is kept.' +
+        (errs.length > 1 ? ' But look at <code>errs</code>: two identical reasons, and nothing says which names they came from.' : '');
+    }
+    document.getElementById('rule').innerHTML = rule;
+    Stacks.render(document.getElementById('v'), { desc: `${v.chip} the errors, with names ${d.chip}.`, source: src, ...m });
+  }
+  Stacks.chips(document.getElementById('pick'), 'errors', variants.map(v => v.chip), 0, i => { vi = i; draw(); });
+  Stacks.chips(document.getElementById('data'), 'names', sets.map(s => s.chip), 0, i => { di = i; draw(); });
+</script>
+</body>
+</html>
