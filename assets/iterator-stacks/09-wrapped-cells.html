@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9. Wrapped cells</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="data"></div>
+<pre><span class="kw">let</span> firsts = names.<span class="fn">iter</span>()                  <span class="cm">// Item = &amp;String</span>
+    .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>());      <span class="cm">// Item = Option&lt;char&gt;</span></pre>
+<svg class="stacks" id="v"></svg>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const sets = [
+    { chip: '"alice", "bob", "carol"', vals: ['"alice"', '"bob"', '"carol"'], out: ["Some('a')", "Some('b')", "Some('c')"] },
+    { chip: '"alice", "", "carol"',    vals: ['"alice"', '""', '"carol"'],    out: ["Some('a')", 'None', "Some('c')"] }
+  ];
+  Stacks.chips(document.getElementById('data'), 'names', sets.map(s => s.chip), 1, i => {
+    const d = sets[i];
+    Stacks.render(document.getElementById('v'), {
+      desc: `names, then .iter(), then .map giving each name's first character in a box: ${d.out.join(', ')}.`,
+      source: { name: 'names', type: 'Vec<String>', state: 'borrowed', cells: d.vals.map(x => C(x, 'String', 'own')) },
+      stages: [
+        { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: d.vals.map(x => C(x, '&String', 'borrow')) },
+        { label: '.map(first char)', hint: 'Item = Option<char>', cells: d.out.map(x => C(x, 'Option<char>', x === 'None' ? 'none' : 'box-own')) }
+      ]
+    });
+  });
+</script>
+</body>
+</html>

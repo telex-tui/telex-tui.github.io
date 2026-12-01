@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iterator Stacks - Telex</title>
+  <meta name="description" content="Rust iterator chains drawn as stacks of cells, one picture per idea. Pictures first, narrative to follow.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Iterator Stacks</h1>
+      <div class="post-meta">December 2026</div>
+
+      <p>
+        Pictures first: the narrative will be written around them once the series is drawn.
+      </p>
+
+      <h2>1. The collection</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/01-the-collection.html" title="The collection: names, a Vec of three owned Strings, in the free state" height="470" loading="lazy"></iframe>
+      </figure>
+
+      <h2>2. The three first arrows</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/02-three-first-arrows.html" title="The three first arrows: Pick iter, iter_mut or into_iter and see what each hands out and what happens to names" height="520" loading="lazy"></iframe>
+      </figure>
+
+      <h2>3. One stage: map</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/03-one-stage-map.html" title="One stage: map: A map stage turning borrowed Strings into new values, with a choice of closure" height="500" loading="lazy"></iframe>
+      </figure>
+
+      <h2>4. The stacks are a trace</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/04-laziness.html" title="The stacks are a trace: Step through collect pulling one item at a time through iter, map and filter" height="720" loading="lazy"></iframe>
+      </figure>
+
+      <h2>5. filter</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/05-filter.html" title="filter: A filter stage leaving gaps, with a choice of predicate" height="500" loading="lazy"></iframe>
+      </figure>
+
+      <h2>6. Consumers</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/06-consumers.html" title="Consumers: collect, fold and reduce, on three names or on none" height="560" loading="lazy"></iframe>
+      </figure>
+
+      <h2>7. The ownership boundary</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/07-ownership-boundary.html" title="The ownership boundary: Only the first arrow changes when you pick iter, iter_mut or into_iter" height="600" loading="lazy"></iframe>
+      </figure>
+
+      <h2>8. Borrows leaking out</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/08-borrows-leaking-out.html" title="Borrows leaking out: Collecting borrows keeps names borrowed; cloning first frees it" height="660" loading="lazy"></iframe>
+      </figure>
+
+      <h2>9. Wrapped cells</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/09-wrapped-cells.html" title="Wrapped cells: map returning Option, so each cell becomes a box" height="480" loading="lazy"></iframe>
+      </figure>
+
+      <h2>10. filter_map</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/10-filter-map.html" title="filter_map: map keeps the boxes, filter_map opens them and drops the empty ones" height="500" loading="lazy"></iframe>
+      </figure>
+
+      <h2>11. collect into Option</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/11-collect-option.html" title="collect into Option: Collecting boxes into one Option of Vec, stopping at the first None" height="540" loading="lazy"></iframe>
+      </figure>
+
+      <h2>12. Result</h2>
+      <figure class="embed">
+        <iframe src="../assets/iterator-stacks/12-result.html" title="Result: Boxes that carry a reason, collected into one Result, stopping at the first Err" height="620" loading="lazy"></iframe>
+      </figure>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+  <script>
+    // Let each embed size its own frame.
+    window.addEventListener('message', function (e) {
+      if (!e.data || typeof e.data.height !== 'number') return;
+      document.querySelectorAll('.embed iframe').forEach(function (f) {
+        if (f.contentWindow === e.source) f.style.height = Math.ceil(e.data.height) + 'px';
+      });
+    });
+  </script>
+</body>
+</html>

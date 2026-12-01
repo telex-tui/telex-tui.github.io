@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10. filter_map</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const vals = ['"alice"', '""', '"carol"'];
+  const variants = [
+    { chip: '.map(…)', fn: 'map', item: 'Option<char>', type: 'Vec<Option<char>>', pad: 13,
+      stage: [C("Some('a')", 'Option<char>', 'box-own'), C('None', 'Option<char>', 'none'), C("Some('c')", 'Option<char>', 'box-own')],
+      result: [C("Some('a')", 'Option<char>', 'box-own'), C('None', 'Option<char>', 'none'), C("Some('c')", 'Option<char>', 'box-own')] },
+    { chip: '.filter_map(…)', fn: 'filter_map', item: 'char', type: 'Vec<char>', pad: 6,
+      stage: [C("'a'", 'char', 'own'), C('', '', 'gap'), C("'c'", 'char', 'own')],
+      result: [C("'a'", 'char', 'own'), C("'c'", 'char', 'own')] }
+  ];
+  Stacks.chips(document.getElementById('pick'), 'stage', variants.map(v => v.chip), 0, i => {
+    const v = variants[i];
+    document.getElementById('code').innerHTML =
+      `<span class="kw">let</span> firsts: <span class="ty">${Stacks.esc(v.type)}</span> = names.<span class="fn">iter</span>()` + ' '.repeat(i ? 14 : 6) + '<span class="cm">// Item = &amp;String</span>\n' +
+      `    .<span class="fn">${v.fn}</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())` + ' '.repeat(v.pad + 1) + `<span class="cm">// Item = ${Stacks.esc(v.item)}</span>\n` +
+      '    .<span class="fn">collect</span>();';
+    Stacks.render(document.getElementById('v'), {
+      desc: `names with an empty string in the middle, then .iter(), then ${v.chip} on the first character, collected into a ${v.type}.`,
+      source: { name: 'names', type: 'Vec<String>', state: 'free', cells: vals.map(x => C(x, 'String', 'own')) },
+      stages: [
+        { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map(x => C(x, '&String', 'borrow')) },
+        { label: v.chip.replace('…', 'first char'), hint: 'Item = ' + v.item, cells: v.stage }
+      ],
+      result: { name: 'firsts', type: v.type, cells: v.result }
+    });
+  });
+</script>
+</body>
+</html>

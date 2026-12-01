@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2. The three first arrows</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<div class="chips" id="pick"></div>
+<pre id="code"></pre>
+<svg class="stacks" id="v"></svg>
+<div class="rule" id="rule"></div>
+</div>
+<script src="stacks.js"></script>
+<script>
+  const C = (v, t, k) => ({ v, t, k });
+  const vals = ['"alice"', '"bob"', '"carol"'];
+  const variants = [
+    { chip: '.iter()', arrow: 'borrow', state: 'borrowed', item: '&String', k: 'borrow', src: 'own',
+      code: '<span class="kw">let</span> it = names.<span class="fn">iter</span>();          <span class="cm">// Item = &amp;String</span>',
+      rule: '<b>Borrowed.</b> <code>names</code> keeps its strings and can still be read, but not changed, while <code>it</code> exists.' },
+    { chip: '.iter_mut()', arrow: 'mut', state: 'mut', item: '&mut String', k: 'mut', src: 'own',
+      code: '<span class="kw">let</span> it = names.<span class="fn">iter_mut</span>();      <span class="cm">// Item = &amp;mut String</span>',
+      rule: '<b>Mutably borrowed.</b> <code>names</code> keeps its strings, but nothing else can read or change it while <code>it</code> exists.' },
+    { chip: '.into_iter()', arrow: 'own', state: 'moved', item: 'String', k: 'own', src: 'moved',
+      code: '<span class="kw">let</span> it = names.<span class="fn">into_iter</span>();     <span class="cm">// Item = String</span>',
+      rule: '<b>Moved.</b> The strings now belong to <code>it</code>. Using <code>names</code> afterwards is <span class="bad">error[E0382]</span>: borrow of moved value.' }
+  ];
+  Stacks.chips(document.getElementById('pick'), 'first arrow', variants.map(v => v.chip), 0, i => {
+    const v = variants[i];
+    document.getElementById('code').innerHTML = v.code;
+    document.getElementById('rule').innerHTML = v.rule;
+    Stacks.render(document.getElementById('v'), {
+      W: 680, colW: 200, gap: 70,
+      desc: `names, a Vec of three Strings, then ${v.chip}, which hands out ${v.item}. names is now ${v.state === 'mut' ? 'mutably borrowed' : v.state}.`,
+      source: { name: 'names', type: 'Vec<String>', state: v.state, cells: vals.map(x => C(x, 'String', v.src)) },
+      stages: [{ label: v.chip, hint: 'Item = ' + v.item, arrow: v.arrow, cells: vals.map(x => C(x, v.item, v.k)) }]
+    });
+  });
+</script>
+</body>
+</html>

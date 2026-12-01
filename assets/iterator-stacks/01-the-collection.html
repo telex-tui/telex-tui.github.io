@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1. The collection</title>
+<link rel="stylesheet" href="stacks.css">
+</head>
+<body>
+<div class="wrap">
+<pre><span class="kw">let</span> names = <span class="mac">vec!</span>[              <span class="cm">// Vec&lt;String&gt;</span>
+    <span class="ty">String</span>::from(<span class="str">"alice"</span>),
+    <span class="ty">String</span>::from(<span class="str">"bob"</span>),
+    <span class="ty">String</span>::from(<span class="str">"carol"</span>),
+];</pre>
+<svg class="stacks" id="v"></svg>
+</div>
+<script src="stacks.js"></script>
+<script>
+  Stacks.render(document.getElementById('v'), {
+    colW: 240,
+    desc: 'A box labelled names, of type Vec of String, holding three owned String cells: alice, bob and carol. Its state is free.',
+    source: { name: 'names', type: 'Vec<String>', state: 'free', cells: [
+      { v: '"alice"', t: 'String', k: 'own' },
+      { v: '"bob"',   t: 'String', k: 'own' },
+      { v: '"carol"', t: 'String', k: 'own' }
+    ] },
+    stages: []
+  });
+</script>
+</body>
+</html>
