@@ -8,23 +8,24 @@
 </head>
 <body>
 <div class="wrap">
-<pre><span class="kw">let</span> names = <span class="mac">vec!</span>[              <span class="cm">// Vec&lt;String&gt;</span>
-    <span class="ty">String</span>::from(<span class="str">"alice"</span>),
-    <span class="ty">String</span>::from(<span class="str">"bob"</span>),
-    <span class="ty">String</span>::from(<span class="str">"carol"</span>),
-];</pre>
+<pre id="code"></pre>
 <svg class="stacks" id="v"></svg>
+<div class="rule"><code>names</code> owns its three <code>String</code>s. The pill under it shows its state after each statement: here, <b>free</b>.</div>
 </div>
 <script src="stacks.js"></script>
 <script>
+  const C = Stacks.C;
+  Stacks.code(document.getElementById('code'), [
+    ['<span class="kw">let</span> names = <span class="mac">vec!</span>[', 'Vec<String>'],
+    ['    <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"alice"</span>),'],
+    ['    <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"bob"</span>),'],
+    ['    <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"carol"</span>),'],
+    ['];']
+  ], 32);
   Stacks.render(document.getElementById('v'), {
     colW: 240,
-    desc: 'A box labelled names, of type Vec of String, holding three owned String cells: alice, bob and carol. Its state is free.',
-    source: { name: 'names', type: 'Vec<String>', state: 'free', cells: [
-      { v: '"alice"', t: 'String', k: 'own' },
-      { v: '"bob"',   t: 'String', k: 'own' },
-      { v: '"carol"', t: 'String', k: 'own' }
-    ] },
+    desc: 'A panel labelled names, of type Vec of String, holding three owned String cells: alice, bob and carol. Its state is free.',
+    source: { name: 'names', type: 'Vec<String>', state: 'free', cells: ['"alice"', '"bob"', '"carol"'].map(x => C(x, 'String', 'own')) },
     stages: []
   });
 </script>

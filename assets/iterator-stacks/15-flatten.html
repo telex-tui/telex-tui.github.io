@@ -8,45 +8,30 @@
 </head>
 <body>
 <div class="wrap">
-<div class="chips" id="pick"></div>
 <pre id="code"></pre>
 <svg class="stacks" id="v"></svg>
-<div class="rule" id="rule"></div>
+<div class="rule"><b>flatten</b> treats each box as a tiny stack and pours it out: <code>Some</code> gives one item, <code>None</code> gives none. The result is the same as <code>.filter_map(first_char)</code> in picture 10: <code>filter_map(f)</code> is <code>map(f)</code> followed by <code>flatten()</code>.</div>
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
   const vals = ['"alice"', '""', '"carol"'];
-  const boxes = [C("Some('a')", 'Option<char>', 'box-own'), C('None', 'Option<char>', 'none'), C("Some('c')", 'Option<char>', 'box-own')];
-  const opened = [C("'a'", 'char', 'own'), C('', '', 'gap'), C("'c'", 'char', 'own')];
-  const iter = { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map(x => C(x, '&String', 'borrow')) };
-  const head = '<span class="kw">let</span> firsts: <span class="ty">Vec</span>&lt;<span class="ty">char</span>&gt; = names.<span class="fn">iter</span>()';
-  const variants = [
-    { chip: '.map(…).flatten()',
-      code: [[head, 'Item = &String'],
-             ['    .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())', 'Item = Option<char>'],
-             ['    .<span class="fn">flatten</span>()', 'Item = char'],
-             ['    .<span class="fn">collect</span>();']],
-      stages: [iter, { label: '.map(first char)', hint: 'Item = Option<char>', cells: boxes },
-                     { label: '.flatten()', hint: 'Item = char', cells: opened }],
-      rule: '<code>flatten</code> treats each box as a tiny stack and pours it out: <code>Some</code> gives one item, <code>None</code> gives none.' },
-    { chip: '.filter_map(…)',
-      code: [[head, 'Item = &String'],
-             ['    .<span class="fn">filter_map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())', 'Item = char'],
-             ['    .<span class="fn">collect</span>();']],
-      stages: [iter, { label: '.filter_map(first char)', hint: 'Item = char', cells: opened }],
-      rule: 'Same result, one stage: <code>filter_map(f)</code> is <code>map(f)</code> followed by <code>flatten()</code>.' }
-  ];
-  Stacks.chips(document.getElementById('pick'), '', variants.map(v => v.chip), 0, i => {
-    const v = variants[i];
-    document.getElementById('code').innerHTML = Stacks.code(v.code, 50);
-    document.getElementById('rule').innerHTML = v.rule;
-    Stacks.render(document.getElementById('v'), {
-      desc: `names with an empty string in the middle, then ${v.chip}, collected into ['a', 'c'].`,
-      source: { name: 'names', type: 'Vec<String>', state: 'free', cells: vals.map(x => C(x, 'String', 'own')) },
-      stages: v.stages,
-      result: { name: 'firsts', type: 'Vec<char>', cells: [C("'a'", 'char', 'own'), C("'c'", 'char', 'own')] }
-    });
+  const box = v => C(v, 'Option<char>', v === 'None' ? 'none' : 'box-own');
+  Stacks.code(document.getElementById('code'), [
+    ['<span class="kw">let</span> firsts: <span class="ty">Vec</span>&lt;<span class="ty">char</span>&gt; = names.<span class="fn">iter</span>()', 'Item = &String'],
+    ['    .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())', 'Item = Option<char>'],
+    ['    .<span class="fn">flatten</span>()', 'Item = char'],
+    ['    .<span class="fn">collect</span>();', 'Vec<char>']
+  ], 44);
+  Stacks.render(document.getElementById('v'), {
+    desc: "names with an empty string in the middle, then .iter(), then .map(first_char) giving boxes, then .flatten() pouring them out, collected into ['a', 'c'].",
+    source: { name: 'names', type: 'Vec<String>', state: 'free', cells: vals.map(x => C(x, 'String', 'own')) },
+    stages: [
+      { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: vals.map(x => C(x, '&String', 'borrow')) },
+      { label: '.map(first_char)', hint: 'Item = Option<char>', cells: ["Some('a')", 'None', "Some('c')"].map(box) },
+      { label: '.flatten()', hint: 'Item = char', cells: [C("'a'", 'char', 'own'), C('', '', 'gap'), C("'c'", 'char', 'own')] }
+    ],
+    result: { name: 'firsts', type: 'Vec<char>', cells: [C("'a'", 'char', 'own'), C("'c'", 'char', 'own')] }
   });
 </script>
 </body>

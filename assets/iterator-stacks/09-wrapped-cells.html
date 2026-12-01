@@ -9,26 +9,33 @@
 <body>
 <div class="wrap">
 <div class="chips" id="data"></div>
-<pre><span class="kw">let</span> firsts = names.<span class="fn">iter</span>()                  <span class="cm">// Item = &amp;String</span>
-    .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>());      <span class="cm">// Item = Option&lt;char&gt;</span></pre>
+<pre id="code"></pre>
 <svg class="stacks" id="v"></svg>
+<div class="rule">Each cell is now a box: <code>Some</code> when there is a first character, <code>None</code> for an empty name. Every later step receives the box, not what is in it.</div>
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
+  const box = v => C(v, 'Option<char>', v === 'None' ? 'none' : 'box-own');
   const sets = [
     { chip: '"alice", "bob", "carol"', vals: ['"alice"', '"bob"', '"carol"'], out: ["Some('a')", "Some('b')", "Some('c')"] },
     { chip: '"alice", "", "carol"',    vals: ['"alice"', '""', '"carol"'],    out: ["Some('a')", 'None', "Some('c')"] }
   ];
+  Stacks.code(document.getElementById('code'), [
+    ['<span class="kw">let</span> firsts: <span class="ty">Vec</span>&lt;<span class="ty">Option</span>&lt;<span class="ty">char</span>&gt;&gt; = names.<span class="fn">iter</span>()', 'Item = &String'],
+    ['    .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())', 'Item = Option<char>'],
+    ['    .<span class="fn">collect</span>();', 'Vec<Option<char>>']
+  ], 50);
   Stacks.chips(document.getElementById('data'), 'names', sets.map(s => s.chip), 1, i => {
     const d = sets[i];
     Stacks.render(document.getElementById('v'), {
-      desc: `names, then .iter(), then .map giving each name's first character in a box: ${d.out.join(', ')}.`,
-      source: { name: 'names', type: 'Vec<String>', state: 'borrowed', cells: d.vals.map(x => C(x, 'String', 'own')) },
+      desc: `names, then .iter(), then .map(first_char) giving each name's first character in a box: ${d.out.join(', ')}, collected into firsts.`,
+      source: { name: 'names', type: 'Vec<String>', state: 'free', cells: d.vals.map(x => C(x, 'String', 'own')) },
       stages: [
         { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: d.vals.map(x => C(x, '&String', 'borrow')) },
-        { label: '.map(first char)', hint: 'Item = Option<char>', cells: d.out.map(x => C(x, 'Option<char>', x === 'None' ? 'none' : 'box-own')) }
-      ]
+        { label: '.map(first_char)', hint: 'Item = Option<char>', cells: d.out.map(box) }
+      ],
+      result: { name: 'firsts', type: 'Vec<Option<char>>', cells: d.out.map(box) }
     });
   });
 </script>

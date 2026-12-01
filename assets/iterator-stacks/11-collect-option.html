@@ -9,38 +9,42 @@
 <body>
 <div class="wrap">
 <div class="chips" id="data"></div>
-<pre><span class="kw">let</span> firsts: <span class="ty">Option</span>&lt;<span class="ty">Vec</span>&lt;<span class="ty">char</span>&gt;&gt; = names.<span class="fn">iter</span>()     <span class="cm">// Item = &amp;String</span>
-    .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())             <span class="cm">// Item = Option&lt;char&gt;</span>
-    .<span class="fn">collect</span>();                                  <span class="cm">// declared type drives collect</span></pre>
+<pre id="code"></pre>
 <svg class="stacks" id="v"></svg>
 <div class="rule" id="rule"></div>
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
   const NEVER = C('', '', 'never');
+  const T = 'Option<Vec<char>>';
   const sets = [
     { chip: '"alice", "bob", "carol"', vals: ['"alice"', '"bob"', '"carol"'],
       iter: [true, true, true], out: ["Some('a')", "Some('b')", "Some('c')"],
-      result: C("Some(['a', 'b', 'c'])", 'Option<Vec<char>>', 'box-own'),
-      rule: 'Every cell is <code>Some</code>, so the whole stack becomes one full box: <code>Some([\'a\', \'b\', \'c\'])</code>. The closure ran 3 times.' },
+      result: C("Some(['a', 'b', 'c'])", T, 'box-own'),
+      rule: 'Every cell is <code>Some</code>, so the whole stack becomes one full box. The declared type <code>Option&lt;Vec&lt;char&gt;&gt;</code> is what tells <code>collect</code> to do this. The closure ran 3 times.' },
     { chip: '"alice", "", "carol"', vals: ['"alice"', '""', '"carol"'],
       iter: [true, true, false], out: ["Some('a')", 'None', null],
-      result: C('None', 'Option<Vec<char>>', 'none'),
+      result: C('None', T, 'none'),
       rule: 'The second cell is <code>None</code>, so the whole result is <code>None</code>. <code>collect</code> stops there: "carol" is never pulled, and the closure ran only 2 times.' }
   ];
+  Stacks.code(document.getElementById('code'), [
+    ['<span class="kw">let</span> firsts: <span class="ty">Option</span>&lt;<span class="ty">Vec</span>&lt;<span class="ty">char</span>&gt;&gt; = names.<span class="fn">iter</span>()', 'Item = &String'],
+    ['    .<span class="fn">map</span>(|name| name.<span class="fn">chars</span>().<span class="fn">next</span>())', 'Item = Option<char>'],
+    ['    .<span class="fn">collect</span>();', T]
+  ], 50);
   Stacks.chips(document.getElementById('data'), 'names', sets.map(s => s.chip), 1, i => {
     const d = sets[i];
     document.getElementById('rule').innerHTML = d.rule;
     Stacks.render(document.getElementById('v'), {
       W: 760, gap: 28, resultW: 210,
-      desc: `names, then .iter(), then .map to the first character in a box, collected into one Option of Vec of char: ${d.result.v}.`,
+      desc: `names, then .iter(), then .map(first_char), collected into one Option of Vec of char: ${d.result.v}.`,
       source: { name: 'names', type: 'Vec<String>', state: 'free', cells: d.vals.map(x => C(x, 'String', 'own')) },
       stages: [
         { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: d.vals.map((x, j) => d.iter[j] ? C(x, '&String', 'borrow') : NEVER) },
-        { label: '.map(first char)', hint: 'Item = Option<char>', cells: d.out.map(x => x === null ? NEVER : C(x, 'Option<char>', x === 'None' ? 'none' : 'box-own')) }
+        { label: '.map(first_char)', hint: 'Item = Option<char>', cells: d.out.map(x => x === null ? NEVER : C(x, 'Option<char>', x === 'None' ? 'none' : 'box-own')) }
       ],
-      result: { name: 'firsts', type: 'Option<Vec<char>>', value: d.result }
+      result: { name: 'firsts', value: d.result }
     });
   });
 </script>

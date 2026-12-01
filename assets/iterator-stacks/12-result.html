@@ -9,42 +9,45 @@
 <body>
 <div class="wrap">
 <div class="chips" id="data"></div>
-<pre><span class="kw">let</span> firsts: <span class="ty">Result</span>&lt;<span class="ty">Vec</span>&lt;<span class="ty">char</span>&gt;, <span class="ty">String</span>&gt; = names.<span class="fn">iter</span>()      <span class="cm">// Item = &amp;String</span>
-    .<span class="fn">map</span>(|name| {
-        name.<span class="fn">chars</span>().<span class="fn">next</span>()                               <span class="cm">// Option&lt;char&gt;</span>
-            .<span class="fn">ok_or_else</span>(|| <span class="mac">format!</span>(<span class="str">"empty name"</span>))         <span class="cm">// Result&lt;char, String&gt;</span>
-    })                                                    <span class="cm">// Item = Result&lt;char, String&gt;</span>
-    .<span class="fn">collect</span>();</pre>
+<pre id="code"></pre>
 <svg class="stacks" id="v"></svg>
 <div class="rule" id="rule"></div>
 </div>
 <script src="stacks.js"></script>
 <script>
-  const C = (v, t, k) => ({ v, t, k });
+  const C = Stacks.C;
   const NEVER = C('', '', 'never');
-  const T = 'Result<char, String>';
+  const T = 'Result<char, String>', RT = 'Result<Vec<char>, String>';
   const sets = [
     { chip: '"alice", "bob", "carol"', vals: ['"alice"', '"bob"', '"carol"'],
       iter: [true, true, true], out: ["Ok('a')", "Ok('b')", "Ok('c')"],
-      result: C("Ok(['a', 'b', 'c'])", 'Result<Vec<char>, String>', 'box-own'),
-      rule: 'Every cell is <code>Ok</code>, so the result is <code>Ok([\'a\', \'b\', \'c\'])</code>.' },
+      result: C("Ok(['a', 'b', 'c'])", RT, 'box-own'),
+      rule: '<code>first_or_err</code> turns each name into a <code>Result</code>: <code>ok_or_else</code> attaches a reason to the empty case. Every cell is <code>Ok</code>, so the result is <code>Ok</code>. The closure ran 3 times.' },
     { chip: '"alice", "", "carol"', vals: ['"alice"', '""', '"carol"'],
       iter: [true, true, false], out: ["Ok('a')", 'Err("empty name")', null],
-      result: C('Err("empty name")', 'Result<Vec<char>, String>', 'err'),
-      rule: 'The second cell is an <code>Err</code>, and <code>collect</code> hands back that same <code>Err</code>, reason included. As with <code>Option</code>, it stops there: "carol" is never pulled.' }
+      result: C('Err("empty name")', RT, 'err'),
+      rule: 'The second cell is an <code>Err</code>, and <code>collect</code> hands back that same <code>Err</code>, reason included. As with <code>Option</code>, it stops there: "carol" is never pulled, and the closure ran only 2 times.' }
   ];
+  Stacks.code(document.getElementById('code'), [
+    ['<span class="kw">fn</span> <span class="fn">first_or_err</span>(name: &amp;<span class="ty">String</span>) -&gt; <span class="ty">Result</span>&lt;<span class="ty">char</span>, <span class="ty">String</span>&gt; {'],
+    ['    name.<span class="fn">chars</span>().<span class="fn">next</span>().<span class="fn">ok_or_else</span>(|| <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"empty name"</span>))'],
+    ['}'],
+    ['<span class="kw">let</span> firsts: <span class="ty">Result</span>&lt;<span class="ty">Vec</span>&lt;<span class="ty">char</span>&gt;, <span class="ty">String</span>&gt; = names.<span class="fn">iter</span>()', 'Item = &String'],
+    ['    .<span class="fn">map</span>(first_or_err)', 'Item = ' + T],
+    ['    .<span class="fn">collect</span>();', RT]
+  ], 56);
   Stacks.chips(document.getElementById('data'), 'names', sets.map(s => s.chip), 1, i => {
     const d = sets[i];
     document.getElementById('rule').innerHTML = d.rule;
     Stacks.render(document.getElementById('v'), {
-      W: 760, gap: 28, resultW: 210,
-      desc: `names, then .iter(), then .map to the first character as a Result, collected into one Result of Vec of char: ${d.result.v}.`,
+      W: 760, gap: 28, colWs: [130, 130, 186, 210],
+      desc: `names, then .iter(), then .map(first_or_err), collected into one Result of Vec of char: ${d.result.v}.`,
       source: { name: 'names', type: 'Vec<String>', state: 'free', cells: d.vals.map(x => C(x, 'String', 'own')) },
       stages: [
         { label: '.iter()', hint: 'Item = &String', arrow: 'borrow', cells: d.vals.map((x, j) => d.iter[j] ? C(x, '&String', 'borrow') : NEVER) },
-        { label: '.map(first char or Err)', hint: 'Item = ' + T, cells: d.out.map(x => x === null ? NEVER : C(x, T, x.startsWith('Err') ? 'err' : 'box-own')) }
+        { label: '.map(first_or_err)', hint: 'Item = ' + T, cells: d.out.map(x => x === null ? NEVER : C(x, T, x.startsWith('Err') ? 'err' : 'box-own')) }
       ],
-      result: { name: 'firsts', type: 'Result<Vec<char>, String>', value: d.result }
+      result: { name: 'firsts', value: d.result }
     });
   });
 </script>
