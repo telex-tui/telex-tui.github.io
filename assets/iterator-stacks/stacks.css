@@ -67,3 +67,4 @@ rect[class^="k-"] { stroke-width: 1; }
 .pill-text-mut { fill: var(--orange); }
 .span { stroke: var(--muted); stroke-width: 1; }
 .span-borrow { stroke: var(--purple); }
+.svg-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }

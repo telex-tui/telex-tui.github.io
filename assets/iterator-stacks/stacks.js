@@ -11,6 +11,7 @@
 //          box-own | box-borrow | none | err   boxes (outlined)
 //          gap (ran, produced nothing) | never (never ran) | moved (moved out of the source)
 (function () {
+  const MIN_SCALE = 0.85;
   const TOP = 30, HEAD = 52, CELL = 44, GY = 8, PAD = 8;
   const NAMES = {
     own: 'owned', borrow: 'borrowed', mut: 'mutably borrowed',
@@ -115,6 +116,14 @@
     const H = ly + 12;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.style.maxWidth = W + 'px';
+    // On narrow screens, keep the text readable and let the picture scroll sideways, like the code.
+    svg.style.minWidth = Math.round(W * MIN_SCALE) + 'px';
+    if (!svg.parentNode.classList.contains('svg-scroll')) {
+      const box = document.createElement('div');
+      box.className = 'svg-scroll';
+      svg.parentNode.insertBefore(box, svg);
+      box.appendChild(svg);
+    }
     svg.setAttribute('role', 'img');
     if (m.desc) svg.setAttribute('aria-label', m.desc);
     svg.innerHTML = s;
