@@ -83,9 +83,6 @@
           <code>filter_map</code> row are the failures being dropped.
         </li>
         <li>
-          <code>·</code> means the call never ran for that input.
-        </li>
-        <li>
           Errors show their kind: <code>InvalidDigit</code> is short for
           <code>ParseIntError { kind: InvalidDigit }</code>.
         </li>
@@ -101,11 +98,11 @@
           When the code is an expression in <code>s</code> rather than a chain, the top
           row is <code>s</code> and each column is one run of it.
         </li>
-        <li>
-          A row that starts with <code>or</code> is an alternative to the row above, not
-          the next step.
-        </li>
       </ul>
+
+      <p>
+        Two more marks turn up later, and each is explained where it first appears.
+      </p>
 
       <h2>Forget</h2>
 
@@ -127,6 +124,12 @@
         different reasons. One <code>.ok()</code> later they are the same
         <code>None</code>, and nothing downstream can tell them apart. That is the whole
         post in one row.
+      </p>
+
+      <p>
+        The last row starts with <code>or</code>. That marks an alternative to the row
+        above, not the next step: <code>.err()</code> runs on the <code>.parse()</code>
+        result instead of <code>.ok()</code>, not after it.
       </p>
 
       <p>
@@ -162,6 +165,35 @@
         happened, not how many, not why.
       </p>
 
+      <h2>Keep both</h2>
+
+      <p>
+        Skipping drops every failure. Stopping, below, reports only the first. Often
+        you want neither: a form should list every bad field, not just the first one it
+        hits. <code>partition</code> sorts the results into two piles and keeps them all.
+      </p>
+
+      <pre><code><span class="kw">let</span> (oks, errs): (<span class="ty">Vec</span>&lt;_&gt;, <span class="ty">Vec</span>&lt;_&gt;) = inputs.<span class="fn">iter</span>().<span class="fn">map</span>(|s| s.<span class="fn">parse</span>::&lt;<span class="ty">i32</span>&gt;()).<span class="fn">partition</span>(<span class="ty">Result</span>::<span class="fn">is_ok</span>);
+<span class="cm">// .iter()           "1"     "abc"              ""         "3"</span>
+<span class="cm">//   .parse()      Ok(1)  Err(InvalidDigit)  Err(Empty)  Ok(3)</span>
+<span class="cm">// .partition(..)   oks: [Ok(1), Ok(3)]</span>
+<span class="cm">//                 errs: [Err(InvalidDigit), Err(Empty)]</span></code></pre>
+
+      <p>
+        Every input lands somewhere, and every <code>Err</code> still carries its
+        reason. Both piles are still <code>Result</code>s, though, because
+        <code>partition</code> only sorts. Unwrapping them uses the zero-or-one trick
+        from Skip, once in each direction:
+      </p>
+
+      <pre><code><span class="kw">let</span> kept: <span class="ty">Vec</span>&lt;<span class="ty">i32</span>&gt; = oks.<span class="fn">into_iter</span>().<span class="fn">flatten</span>().<span class="fn">collect</span>();                    <span class="cm">// [1, 3]</span>
+<span class="kw">let</span> why: <span class="ty">Vec</span>&lt;<span class="ty">ParseIntError</span>&gt; = errs.<span class="fn">into_iter</span>().<span class="fn">filter_map</span>(<span class="ty">Result</span>::<span class="fn">err</span>).<span class="fn">collect</span>(); <span class="cm">// [InvalidDigit, Empty]</span></code></pre>
+
+      <p>
+        Same <code>kept</code> as before. The difference is <code>why</code>, sitting
+        next to it with both reasons intact.
+      </p>
+
       <h2>Stop</h2>
 
       <p>
@@ -175,7 +207,8 @@
 <span class="cm">// .collect()         Err(InvalidDigit)</span></code></pre>
 
       <p>
-        The dots are the point. <code>collect</code> stops at the first
+        A <code>·</code> means the call never ran for that input, and the dots are the
+        point. <code>collect</code> stops at the first
         <code>Err</code>, so <code>""</code> and <code>"3"</code> are never parsed,
         never even taken out of the array. You hear about the first failure and no
         others.
@@ -281,6 +314,90 @@
         over.
       </p>
 
+      <p>
+        The same split runs through <code>or_else</code>, which falls back to another
+        <code>Result</code> rather than a plain value. Because <code>Result</code>'s
+        closure gets the error, it can recover from some failures and pass the rest on:
+      </p>
+
+      <pre><code><span class="kw">use</span> std::num::<span class="ty">IntErrorKind</span>;
+
+<span class="kw">let</span> n = s.<span class="fn">parse</span>::&lt;<span class="ty">i32</span>&gt;().<span class="fn">or_else</span>(|e| <span class="kw">match</span> e.<span class="fn">kind</span>() {
+    <span class="ty">IntErrorKind</span>::<span class="ty">Empty</span> =&gt; <span class="ty">Ok</span>(<span class="num">0</span>),
+    _ =&gt; <span class="ty">Err</span>(e),
+});
+<span class="cm">// s               "1"     "abc"              ""         "3"</span>
+<span class="cm">// .parse()      Ok(1)  Err(InvalidDigit)  Err(Empty)  Ok(3)</span>
+<span class="cm">// .or_else(..)  Ok(1)  Err(InvalidDigit)   Ok(0)      Ok(3)</span></code></pre>
+
+      <p>
+        Empty becomes 0, and <code>"abc"</code> stays an error. <code>Option</code>'s
+        <code>or_else</code> takes a closure with no argument, so it has to treat every
+        <code>None</code> the same way: replace them all or none of them.
+      </p>
+
+      <h2>Note it first</h2>
+
+      <p>
+        Sometimes forgetting is the right call. The caller wants an
+        <code>Option</code>, and a bad line in a big file should not stop the run. But
+        somebody may still want to know what happened, later and somewhere else.
+        <code>inspect_err</code> lets you look at the reason on its way past:
+      </p>
+
+      <pre><code><span class="kw">let</span> n = s.<span class="fn">parse</span>::&lt;<span class="ty">i32</span>&gt;().<span class="fn">inspect_err</span>(|e| <span class="mac">eprintln!</span>(<span class="str">"{s:?}: {e}"</span>)).<span class="fn">ok</span>();
+<span class="cm">// s                     "1"     "abc"              ""           "3"</span>
+<span class="cm">// .parse()            Ok(1)  Err(InvalidDigit)  Err(Empty)    Ok(3)</span>
+<span class="cm">// .inspect_err(..)    Ok(1)  Err(InvalidDigit)  Err(Empty)    Ok(3)</span>
+<span class="cm">// .ok()             Some(1)      None               None    Some(3)</span>
+<span class="cm">// stderr: "abc": invalid digit found in string</span>
+<span class="cm">//         "": cannot parse integer from empty string</span></code></pre>
+
+      <p>
+        The <code>.inspect_err(..)</code> row is identical to the row above it. It
+        changes nothing, and that is the point: it only gets a look. The program still
+        ends up with two identical <code>None</code>s, but the log can tell them apart.
+        Swap <code>eprintln!</code> for your logger, or push a clone into a
+        <code>Vec</code>, and the forgetting becomes a decision you made on purpose.
+      </p>
+
+      <h2>Crash</h2>
+
+      <p>
+        The bluntest fallback is no fallback. <code>unwrap</code> panics on failure,
+        and the panic message is the last place a reason can show up. On a
+        <code>Result</code>, it does:
+      </p>
+
+      <pre><code><span class="kw">let</span> n = s.<span class="fn">parse</span>::&lt;<span class="ty">i32</span>&gt;().<span class="fn">unwrap</span>();
+<span class="cm">//    "abc" -&gt; panicked: called `Result::unwrap()` on an `Err` value: ParseIntError { kind: InvalidDigit }</span>
+<span class="cm">// or ""    -&gt; panicked: called `Result::unwrap()` on an `Err` value: ParseIntError { kind: Empty }</span></code></pre>
+
+      <p>
+        Go through <code>Option</code> first, and the crash report has nothing to say:
+      </p>
+
+      <pre><code><span class="kw">let</span> n = s.<span class="fn">parse</span>::&lt;<span class="ty">i32</span>&gt;().<span class="fn">ok</span>().<span class="fn">unwrap</span>();
+<span class="cm">//    "abc" -&gt; panicked: called `Option::unwrap()` on a `None` value</span>
+<span class="cm">// or ""    -&gt; panicked: called `Option::unwrap()` on a `None` value</span></code></pre>
+
+      <p>
+        Two different bugs, one identical message. <code>expect</code> lets you add
+        your own words, and the same rule holds: <code>Result</code> appends the reason
+        to them, and <code>Option</code> has none to append.
+      </p>
+
+      <pre><code><span class="kw">let</span> n = s.<span class="fn">parse</span>::&lt;<span class="ty">i32</span>&gt;().<span class="fn">expect</span>(<span class="str">"port"</span>);
+<span class="cm">// ""  -&gt; panicked: port: ParseIntError { kind: Empty }</span>
+
+<span class="kw">let</span> n = s.<span class="fn">parse</span>::&lt;<span class="ty">i32</span>&gt;().<span class="fn">ok</span>().<span class="fn">expect</span>(<span class="str">"port"</span>);
+<span class="cm">// ""  -&gt; panicked: port</span></code></pre>
+
+      <p>
+        A panic is often read by someone without a debugger, a long time after the
+        fact. Whatever the message says is everything they will have.
+      </p>
+
       <h2>Decide what <code>""</code> means</h2>
 
       <p>
@@ -347,6 +464,15 @@
       </p>
 
       <p>
+        <code>ok_or</code> builds its error up front, even for inputs that turn out to
+        be <code>Some</code>. That costs nothing for <code>Why::Missing</code>. If
+        building the error allocates or formats, as with
+        <code>format!("{field} is required")</code>, use
+        <code>ok_or_else(|| ..)</code> so it is only built when something is actually
+        missing.
+      </p>
+
+      <p>
         <code>?</code> is where the two types meet head on. In a function that returns
         <code>Result</code>, it will not take an <code>Option</code>, and the compiler
         says what to do instead:
@@ -382,6 +508,56 @@
         never the one you lost.
       </p>
 
+      <p>
+        A kept reason can also be added to on its way up. <code>anyhow</code>'s
+        <code>.context("reading the port")</code> wraps an error in a line about what
+        you were doing when it happened, and <code>thiserror</code> derives the
+        <code>Display</code> and <code>From</code> impls that <code>Why</code> writes by
+        hand. Both are beyond this post, and both depend on the same rule: keep the
+        reason first, then add to it.
+      </p>
+
+      <h2>When there was never a reason</h2>
+
+      <p>
+        "Option is Result with the reason thrown away" is true of every
+        <code>Option</code> in this post, because every one of them started as a
+        <code>parse</code>. Plenty of <code>Option</code>s never had a reason to lose:
+      </p>
+
+      <pre><code>map.<span class="fn">get</span>(&amp;key)   <span class="cm">// None: the key isn't there</span>
+iter.<span class="fn">next</span>()      <span class="cm">// None: the iterator is done</span>
+slice.<span class="fn">first</span>()    <span class="cm">// None: the slice is empty</span></code></pre>
+
+      <p>
+        Each <code>None</code> has exactly one possible meaning, and the method name
+        already says what it is. An error type here would carry no information, so
+        <code>Option</code> is the honest type, not the lossy one.
+      </p>
+
+      <p>
+        <code>?</code> follows the same logic. In a function that returns
+        <code>Option</code>, it takes an <code>Option</code> and returns early on
+        <code>None</code>:
+      </p>
+
+      <pre><code><span class="kw">fn</span> <span class="fn">first_even</span>(xs: &amp;[&amp;<span class="ty">str</span>]) -&gt; <span class="ty">Option</span>&lt;<span class="ty">i32</span>&gt; {
+    <span class="kw">let</span> s = xs.<span class="fn">first</span>()?;
+    <span class="kw">let</span> n = s.<span class="fn">parse</span>::&lt;<span class="ty">i32</span>&gt;().<span class="fn">ok</span>()?;
+    (n % <span class="num">2</span> == <span class="num">0</span>).<span class="fn">then_some</span>(n)
+}
+<span class="cm">//    first_even(&amp;[])      -&gt; None</span>
+<span class="cm">// or first_even(&amp;["abc"]) -&gt; None</span>
+<span class="cm">// or first_even(&amp;["3"])   -&gt; None</span>
+<span class="cm">// or first_even(&amp;["4"])   -&gt; Some(4)</span></code></pre>
+
+      <p>
+        There is a <code>.ok()</code> in the middle, so a reason does get dropped. Here
+        that is fine, because the signature already told the caller they would get no
+        reason. The forgetting happens where the type says it will, not by accident
+        three calls down.
+      </p>
+
       <h2>The life of <code>""</code></h2>
 
       <p>
@@ -408,6 +584,11 @@
             <td>nothing</td>
           </tr>
           <tr>
+            <td>Keep both</td>
+            <td><code>.partition(..)</code></td>
+            <td><code>Err(Empty)</code>, in <code>errs</code></td>
+          </tr>
+          <tr>
             <td>Stop</td>
             <td><code>.collect()</code></td>
             <td>never pulled</td>
@@ -421,6 +602,16 @@
             <td>Fall back</td>
             <td><code>.unwrap_or(0)</code></td>
             <td><code>0</code></td>
+          </tr>
+          <tr>
+            <td>Note it first</td>
+            <td><code>.inspect_err(..)</code></td>
+            <td>a line on stderr, then <code>None</code></td>
+          </tr>
+          <tr>
+            <td>Crash</td>
+            <td><code>.unwrap()</code></td>
+            <td>a panic naming <code>Empty</code>, or naming nothing after <code>.ok()</code></td>
           </tr>
           <tr>
             <td>Decide</td>
@@ -466,6 +657,24 @@
             <td><code>Result&lt;T, F&gt;</code></td>
             <td><code>.map_err(f)</code></td>
             <td>translated</td>
+          </tr>
+          <tr>
+            <td><code>Result&lt;T, E&gt;</code></td>
+            <td><code>Result&lt;T, E&gt;</code></td>
+            <td><code>.inspect_err(f)</code></td>
+            <td>seen, then passed on</td>
+          </tr>
+          <tr>
+            <td><code>Result&lt;T, E&gt;</code></td>
+            <td><code>bool</code></td>
+            <td><code>.is_ok()</code>, <code>matches!(..)</code></td>
+            <td>thrown away, and so is the value</td>
+          </tr>
+          <tr>
+            <td><code>Option&lt;T&gt;</code></td>
+            <td><code>bool</code></td>
+            <td><code>.is_some_and(f)</code></td>
+            <td>never there, and the value is thrown away</td>
           </tr>
           <tr>
             <td><code>Option&lt;T&gt;</code></td>
