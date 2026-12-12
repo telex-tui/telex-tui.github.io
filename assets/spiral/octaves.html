@@ -26,6 +26,8 @@
   .readout p + p { margin-top: 4px; color: var(--muted); }
   .readout p b { color: var(--text); }
   .drawn { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px 8px; margin-top: 10px; font-size: 12.5px; }
+  .drawn { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2px 18px; }
+  .drawn .item.wide { grid-column: 1 / -1; }
   .drawn legend { color: var(--muted); font-size: 12px; padding: 0 4px; }
   .drawn label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; margin-top: 4px; }
   .drawn input { accent-color: var(--accent); }
@@ -43,14 +45,14 @@
     <button class="chip" data-s="1" aria-pressed="false">C and G</button>
     <button class="chip" data-s="2" aria-pressed="false">All twelve keys</button>
   </div>
-  <div class="readout" id="out" aria-live="polite"></div>
   <fieldset class="drawn">
     <legend>What's measured, and what's only drawn</legend>
-    <label><input type="checkbox" id="trueR"> True radius</label>
-    <p class="why" id="whyR"></p>
-    <label><input type="checkbox" id="angL"> Label the angles</label>
-    <p class="why">The angle is the measurement: 360° × (frequency ÷ the C below − 1). Tick to print it on every spoke.</p>
+    <div class="item"><label><input type="checkbox" id="trueR"> True radius</label>
+    <p class="why" id="whyR"></p></div>
+    <div class="item"><label><input type="checkbox" id="angL"> Label the angles</label>
+    <p class="why">The angle is the measurement: 360° × (frequency ÷ the C below − 1). Tick to print it on every spoke.</p></div>
   </fieldset>
+  <div class="readout" id="out" aria-live="polite"></div>
   <p class="rule" id="rule"></p>
 </div>
 
@@ -125,7 +127,7 @@
   function draw() {
     const w = Math.max(280, Math.round($('v').getBoundingClientRect().width || 600));
     const svg = $('v'); svg.replaceChildren();
-    const H = Math.round(Math.min(Math.max(w * 0.9, 340), 560));
+    const H = Math.round(Math.min(Math.max(w * 0.84, 330), 500));
     const R = Math.min(w / 2 - 44, (H - 64) / 2), cx = w / 2, cy = 32 + R;
     svg.setAttribute('viewBox', `0 0 ${w} ${H}`); svg.setAttribute('height', H);
     // the spiral itself: one lap per octave
