@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Frequency Spiral: Octaves, Two Tunings and the Comma - Telex</title>
+  <meta name="description" content="Join the frequency rings end to end, one lap per octave. Every C lines up because ×2 is one lap; Pythagoras's keys only turn the piano's lines, each by k × 1.955 cents; and twelve unfolded hops add that up to the comma, 4.9° past C8.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>The Frequency Spiral: Octaves, Two Tunings and the Comma</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">A follow-on to <a href="draft58-part1.html">Frequencies of C major</a>.</p>
+<p><a href="draft58-part2.html">Frequencies of C major</a> rolled one octave into a ring, spaced by hertz: each note sits at 360° × (its frequency ÷ C's frequency − 1). The next octave got the same angles on a ring twice the size. Then <a href="draft58-part7.html">Part 7</a> halved every hop back into middle C's ring to measure how far it missed.</p>
+<p>This post joins the rings end to end into one spiral, one lap per octave, and stops halving. Three things come out of it:</p>
+<ol>
+  <li>The octaves line up. Every C sits on one straight line, in any tuning that keeps the octave at exactly ×2.</li>
+  <li>Pythagoras's keys don't bend the piano's lines. They only turn them, each by a fixed amount.</li>
+  <li>Let the hops climb instead of halving them, and those fixed amounts add up to the twelve-hop miss.</li>
+</ol>
+<p>Every figure below prints the rule it draws by, checks it when it loads, and has a box of checkboxes headed <em>What's measured, and what's only drawn</em>. Anything the picture had to choose, rather than measure, is a checkbox you can flip.</p>
+
+<h2>1. Join the rings into a spiral</h2>
+<p>Start at the piano's lowest C, C1, at 32.70 Hz. Go once round, spaced by hertz, and you arrive at C2, 65.41 Hz. Don't jump to a new ring: keep going, one lap further out. Seven laps later you reach C8, 4186.0 Hz, the piano's top key.</p>
+<figure class="embed">
+  <iframe src="../assets/spiral/octaves.html" title="Seven octaves of the piano, C1 to C8, as one spiral spaced by hertz, showing the Cs, the Cs and Gs, or all twelve keys, with a true-radius checkbox" height="960" loading="lazy"></iframe>
+</figure>
+<p><strong>C only.</strong> Every C sits at the top, on one straight line from the centre. Each C is exactly twice the C inside it, and ×2 is one whole lap, so the octaves have nowhere else to go.</p>
+<p><strong>C and G.</strong> Every G sits 179.4° round from the C below it, 0.6° short of the half turn, on every lap: each G is ×1.4983 of its C, whichever octave it's in. So the Gs make a second straight line, almost opposite the first.</p>
+<p><strong>All twelve keys.</strong> Twelve straight lines. They spread out towards the end of each lap, where each key is a bigger leap in hertz (<a href="draft58-part1.html">Part 1</a>).</p>
+<p>The spiral's radius is a drawing choice, and the figure says so. Tick <strong>True radius</strong> and the distance from the centre becomes proportional to hertz. Each lap is then twice the size of the one inside it and twice as long, and C8 sits 128 times as far from the centre as C1, so the low octaves crowd into the middle. At every C the spiral turns slightly more steeply outwards, where the doubling starts again. Untick it and each lap gets the same width, so all seven can be seen. The angles, which are the measurement, don't change.</p>
+<aside class="note"><strong>Musicians:</strong> this is the pitch helix seen from above, with one change: round each lap, the notes are spaced by hertz, not by cents. On the usual chromatic circle G is at 210° and F♯ is opposite C. Spaced by hertz, G is at 179.4° (exactly 180° for a pure 3:2) and F♯ is at 149.1°.</aside>
+
+<h2>2. Two tunings, the same octaves</h2>
+<p>Part 7 put Pythagoras's keys and the piano's keys on one ring. The spiral can ask something one ring can't: does the difference grow as you go up?</p>
+<figure class="embed">
+  <iframe src="../assets/spiral/tuning.html" title="The octave spiral with all twelve keys, sliding between Pythagoras's keys and the piano's keys: every line stays straight and turns by a fixed amount" height="1180" loading="lazy"></iframe>
+</figure>
+<p>Tap <strong>Pythagoras's keys</strong>. Every line stays straight. Both tunings make every octave exactly ×2, so each key still lands at one angle on every lap, from C1 to C8. The lines only turn. Nothing builds up from one lap to the next.</p>
+<p>How far each line turns follows one rule. An exact hop of ×1½ is 1.955 cents wider than the piano's seven keys. Part 7 tuned Pythagoras's keys by hops up from C, so a key reached by <em>k</em> hops sits <em>k</em> × 1.955 cents above the piano's key:</p>
+<ul>
+  <li>G, one hop: 2.0 cents, which is 0.6° on the spiral.</li>
+  <li>E, four hops: 7.8 cents, 2.0°.</li>
+  <li>B, five hops: 9.8 cents, 3.9°.</li>
+  <li>E♯, eleven hops, standing in for F: 21.5 cents, 6.0°.</li>
+</ul>
+<p>C doesn't move: it's where the hops start. The cents grow steadily with <em>k</em>. The degrees don't quite, because a cent is more hertz, and so more angle, near the end of a lap than near the start.</p>
+<p>Which chain of hops tunes the keys is a choice, so it's a menu in the figure. Up from C to E♯, every key leans up, and the leftover lands on the last link, from E♯ up to C: that fifth is 23.5 cents narrow, the wolf. Choose D♭ to F♯ instead and the keys reached by hops <em>down</em> from C lean down. The wolf moves, and some lines turn the other way. The octaves don't move at all.</p>
+<aside class="note"><strong>Musicians:</strong> on a twelve-key Pythagorean keyboard the offset from equal temperament is the same in every octave: +1.955 cents per fifth up the chain, −1.955 per fifth down. There is no drift with register. With the chain from C to E♯: G +2.0, D +3.9, A +5.9, E +7.8, B +9.8, F♯ +11.7, C♯ +13.7, G♯ +15.6, D♯ +17.6, A♯ +19.6, E♯ +21.5.</aside>
+
+<h2>3. Let the hops climb</h2>
+<p>Figure 2 stopped at eleven hops, and every key was halved back into its octave. Here nothing is halved. Start at C1 and hop ×1½ twelve times, drawing each hop as the stretch of spiral it climbs. Each hop climbs a little more than half a lap, 0.585 of an octave, so twelve hops climb seven laps and a little more.</p>
+<figure class="embed">
+  <iframe src="../assets/spiral/climb.html" title="Twelve hops of ×1½ from C1 drawn along the octave spiral where their frequencies are, with the twelfth landing past C8, a tuning slider, and checkboxes to fold the landings into middle C's octave or use the true radius" height="1080" loading="lazy"></iframe>
+</figure>
+<p><strong>Twelve exact hops</strong> from C1 land at 4243.1 Hz, not on C8 at 4186.0 Hz: <strong>4.9° past the top, 57.1 Hz sharp</strong>. The twelfth landing is B♯7, and it isn't C.</p>
+<p>That miss is figure 2's overshoot, added up. Each hop is 1.955 cents more than seven keys, so twelve hops are 12 × 1.955 = 23.46 cents more than 84 keys. Figure 2 never showed it, because a keyboard needs only eleven hops and halves each one back into its octave. Let the chain run on, and the overshoot keeps adding.</p>
+<p>Drag <strong>Tuning</strong> to the piano's keys and the miss closes: twelve hops of seven keys are 84 keys, exactly seven octaves.</p>
+<p>Now tick <strong>Fold every landing into middle C's octave</strong>. The landings collapse onto one lap, and you get Part 7's picture: the same 4.9° past the top, but only 3.6 Hz above middle C. The angle measures a ratio, so it's the same on every lap. The hertz double with every lap: 0.45 Hz at C1, 3.6 Hz at middle C, 57.1 Hz at C8. Folding keeps the angle and throws away which octave each hop reached.</p>
+<p><strong>Listen</strong> plays the hops folded into middle C's octave, so every one is audible, then holds the twelfth against C4. The two waver about three and a half times a second: the 3.6 Hz.</p>
+<aside class="note"><strong>Musicians:</strong> the miss is the Pythagorean comma, 531441/524288, about 23.46 cents. B♯7 and C8 are different frequencies in exact tuning. Equal temperament removes the comma by narrowing every fifth by 1.955 cents, which is why every line in figure 2 sits where it does at the piano end.</aside>
+
+<h2>4. What's measured, and what's only drawn</h2>
+<p><strong>Measured.</strong> Frequencies in hertz. The octave, exactly ×2. The exact hop, ×1½. The piano's key, ×1.0595. And the angle, 360° × (frequency ÷ the C below − 1). The angle is spaced by hertz because harmonics are evenly spaced in hertz (<a href="draft58-part3.html">Part 3</a>): halfway round is harmonic 3's spot, and a quarter round is harmonic 5's. Those placements come from the physics, so no figure offers a checkbox for them.</p>
+<p><strong>Only drawn.</strong> Each of these is a checkbox or a menu on the figure it affects:</p>
+<ul>
+  <li><strong>The radius.</strong> Fitted (each lap the same width) or true (proportional to hertz). The angles are the same either way.</li>
+  <li><strong>The chain.</strong> Which eleven hops tune Pythagoras's keys decides where the wolf goes and which lines turn which way.</li>
+  <li><strong>Folding.</strong> Halving landings back into one octave keeps the angle and hides the octave.</li>
+  <li><strong>The in-between frames.</strong> Positions part-way along <strong>Tuning</strong> only show the movement. Nobody tunes to them, and the figures say so.</li>
+  <li><strong>Labels and colours.</strong> Cents or angles, and orange for keys above the piano's, purple for keys below.</li>
+</ul>
+<p>Each figure checks its own rules when it loads: that every C lands at 0° on every lap, that a key <em>k</em> hops from C sits exactly <em>k</em> × 1.955 cents from the piano's, that twelve exact hops are 531441/4096 of C1, and that the piano's hops close. If a check fails, the figure says <em>Rule check failed</em> in red, in front of its rule.</p>
+
+<h2>The spiral, in one picture</h2>
+<ol>
+  <li>One lap per octave, spaced by hertz. Every C lines up, because ×2 is one lap.</li>
+  <li>Pythagoras's keys and the piano's keys share every octave, so every line stays straight. The tunings differ only by how far each line turns: <em>k</em> × 1.955 cents for a key <em>k</em> hops from C.</li>
+  <li>Run the hops on, unfolded, and the per-hop overshoot adds up: twelve hops are 23.46 cents past seven octaves. That's 4.9° on every lap, and in hertz it doubles with every octave.</li>
+</ol>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+  <script>
+    // Let each embed size its own frame.
+    window.addEventListener('message', function (e) {
+      if (!e.data || typeof e.data.height !== 'number') return;
+      document.querySelectorAll('.embed iframe').forEach(function (f) {
+        if (f.contentWindow === e.source) f.style.height = Math.ceil(e.data.height) + 'px';
+      });
+    });
+  </script>
+</body>
+</html>
