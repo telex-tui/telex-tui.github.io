@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Two Tunings, the Same Octaves</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --code: #1c2128; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --dot: #f2cc60; --hop: #3fb950; --miss: #f85149;
+    --up: #f0883e; --down: #bc8cff; --line: #6e7681; --note: #c9d1d9;
+  }
+  html, body { margin: 0; background: transparent; color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  .wrap { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { font-family: inherit; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 8px 0 4px; }
+  .row > span { font-size: 12px; color: var(--muted); }
+  .chip { background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 999px; padding: 3px 11px; }
+  .chip[aria-pressed="true"] { color: var(--text); background: var(--code); border-color: var(--accent); }
+  .again { background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; border: 1px solid var(--hop); border-radius: 6px; padding: 4px 12px; }
+  .slider { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; }
+  .slider label { font-size: 13px; color: var(--muted); min-width: 54px; }
+  .slider .end { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  input[type=range] { flex: 1; accent-color: var(--accent); min-width: 100px; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .readout { background: var(--code); border-radius: 6px; padding: 8px 10px; font-size: 13.5px; min-height: 7.4em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .readout p { margin: 0; }
+  .readout p + p { margin-top: 4px; color: var(--muted); }
+  .readout p b { color: var(--text); }
+  .drawn { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px 8px; margin-top: 10px; font-size: 12.5px; }
+  .drawn legend { color: var(--muted); font-size: 12px; padding: 0 4px; }
+  .drawn label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; margin-top: 4px; }
+  .drawn input { accent-color: var(--accent); }
+  .drawn select { font: inherit; font-size: 12.5px; background: var(--code); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 1px 4px; }
+  .drawn .why { color: var(--muted); font-size: 12px; margin: 1px 0 0 22px; }
+  .drawn .why.flat { margin-left: 0; }
+  .rule { font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 8px; margin-top: 12px; }
+  .rule b { color: var(--text); font-weight: 600; }
+  .rule .bad { color: var(--miss); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <svg id="v" aria-label="The octave spiral with all twelve keys on straight lines, sliding between Pythagoras's keys and the piano's keys: the lines stay straight and only turn, each by its own fixed amount"></svg>
+  <div class="row"><span>Keys</span>
+    <button class="chip" data-t="0" aria-pressed="false">Pythagoras's keys</button>
+    <button class="chip" data-t="1" aria-pressed="true">The piano's keys</button>
+    <button class="again" id="play">&#9835; Play C4 to C5</button>
+  </div>
+  <div class="slider">
+    <label for="t">Tuning</label>
+    <span class="end">Pythagoras's keys</span>
+    <input id="t" type="range" min="0" max="1000" value="1000" aria-label="Tuning, from Pythagoras's keys to the piano's keys">
+    <span class="end">piano's keys</span>
+  </div>
+  <div class="key" id="key"></div>
+  <div class="readout" id="out" aria-live="polite"></div>
+  <fieldset class="drawn">
+    <legend>What's measured, and what's only drawn</legend>
+    <label style="align-items:center">Pythagoras's keys come from the chain
+      <select id="chain"><option value="0">C up to E♯ (as in Part 7)</option><option value="-5">D♭ up to F♯</option><option value="-6">G♭ up to B</option></select></label>
+    <p class="why flat" id="whyChain"></p>
+    <label><input type="checkbox" id="trueR"> True radius</label>
+    <p class="why">Off: each lap adds the same width, so seven octaves fit. On: radius proportional to hertz, so the low octaves crowd into the middle. The angles don't change.</p>
+    <label><input type="checkbox" id="ghost"> Mark the piano's keys</label>
+    <p class="why">Faint rings where the piano's keys sit, so you can see each line turn away from them.</p>
+    <label><input type="checkbox" id="angL"> Label the angles instead of cents</label>
+    <p class="why">Angle = 360° × (ratio − 1). Cents compare a key with the piano's: 100 cents to a key.</p>
+  </fieldset>
+  <p class="rule" id="rule"></p>
+</div>
+
+<script>
+(() => {
+  // ---- The rules. Every position on screen comes from these. ----
+  const C1 = 440 * 2 ** (-45 / 12), C4 = C1 * 8, LAPS = 7;
+  const PIANO = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+  const fold = x => { while (x >= 2 - 1e-12) x /= 2; while (x < 1 - 1e-12) x *= 2; return x; };   // halve back into one octave
+  const ang = q => 360 * (q - 1);
+  // the name of the note k exact hops of ×1½ from C (negative k: hops down)
+  const nameOf = k => { const l = 'FCGDAEB'[(((k + 1) % 7) + 7) % 7], s = Math.floor((k + 1) / 7); return l + (s > 0 ? '♯'.repeat(s) : '♭'.repeat(-s)); };
+  let start = 0, t = 1, trueR = false, ghost = false, angL = false, anim = null;
+  // Pythagoras's keys: twelve keys from the chain start .. start+11, each reached by k exact hops
+  function keys() {
+    const out = new Array(12);
+    for (let k = start; k < start + 12; k++) {
+      const p = fold(1.5 ** k), j = ((7 * k) % 12 + 12) % 12;
+      out[j] = { j, k, p, e: 2 ** (j / 12), name: nameOf(k), cents: 1200 * Math.log2(p / 2 ** (j / 12)) };
+    }
+    return out;
+  }
+  const blend = (K, tt = t) => K.p ** (1 - tt) * K.e ** tt;            // in between: a way to animate, not a tuning
+  const rad = (o, q, R) => trueR ? R * 2 ** o * q / 2 ** LAPS : R * (0.14 + 0.86 * (o + q - 1) / LAPS);
+  const HOP = 1200 * Math.log2(1.5) - 700;                             // how much wider an exact hop is than seven keys: 1.955 cents
+
+  // The code checks its own rules. For every chain: a key reached by k hops sits exactly k × 1.955 cents
+  // from the piano's key; at t = 1 every key is the piano's; and every key keeps one angle on every lap
+  // because it is folded into the octave before it is placed.
+  function check() {
+    const was = start; let ok = true;
+    for (const s of [0, -5, -6]) {
+      start = s;
+      for (const K of keys()) {
+        if (Math.abs(K.cents - K.k * HOP) > 1e-9) ok = false;
+        if (Math.abs(blend(K, 1) - K.e) > 1e-12) ok = false;
+        if (Math.abs(fold(K.p * 8) - K.p) > 1e-12) ok = false;
+      }
+    }
+    start = was; return ok;
+  }
+  const ruleOK = check();
+
+  const $ = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, parent, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const a in attrs) e.setAttribute(a, attrs[a]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const cv = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const C = { text: cv('--text'), muted: cv('--muted'), card: cv('--card'), dot: cv('--dot'), up: cv('--up'), down: cv('--down'), line: cv('--line'), note: cv('--note') };
+  const polar = (cx, cy, r, a) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
+  const colOf = K => K.j === 0 ? C.dot : t === 1 ? C.note : Math.abs(K.cents) < 2.5 ? C.dot : K.cents > 0 ? C.up : C.down;
+  const pct = () => t === 0 ? 0 : t === 1 ? 100 : Math.min(99, Math.max(1, Math.round(t * 100)));
+
+  let ctx;
+  function tone(f, at, dur) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime + at;
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+
+  function draw() {
+    const w = Math.max(280, Math.round($('v').getBoundingClientRect().width || 600));
+    const svg = $('v'); svg.replaceChildren();
+    const H = Math.round(Math.min(Math.max(w * 0.9, 340), 560));
+    const R = Math.min(w / 2 - 52, (H - 64) / 2), cx = w / 2, cy = 32 + R;
+    svg.setAttribute('viewBox', `0 0 ${w} ${H}`); svg.setAttribute('height', H);
+    const pts = [];
+    for (let i = 0; i <= 1400; i++) { const s = LAPS * i / 1400, o = Math.min(Math.floor(s), LAPS - 1), q = 1 + (s - o); pts.push(polar(cx, cy, rad(o, q, R), ang(q))); }
+    el('path', { d: 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L'), fill: 'none', stroke: C.line, 'stroke-width': 1.4 }, svg);
+    const K = keys();
+    if (ghost) for (const k of K) for (let o = 0; o < LAPS; o++) {
+      if (!k.j) continue; const [x, y] = polar(cx, cy, rad(o, k.e, R), ang(k.e));
+      el('circle', { cx: x, cy: y, r: 5.5, fill: 'none', stroke: C.muted, 'stroke-opacity': 0.7, 'stroke-width': 1 }, svg);
+    }
+    for (const k of K) {
+      const q = blend(k), a = ang(q), col = colOf(k);
+      const top = k.j === 0 ? rad(LAPS, 1, R) : rad(LAPS - 1, q, R);
+      const [x2, y2] = polar(cx, cy, top + 6, a);
+      el('line', { x1: cx, y1: cy, x2, y2, stroke: col, 'stroke-width': 1.1, 'stroke-opacity': 0.55 }, svg);
+      for (let o = 0; o <= (k.j === 0 ? LAPS : LAPS - 1); o++) {
+        const [x, y] = polar(cx, cy, rad(o, q, R), a);
+        el('circle', { cx: x, cy: y, r: 3.4, fill: col, stroke: '#0d1117', 'stroke-width': 1 }, svg);
+      }
+      const nm = t < 0.5 ? k.name : PIANO[k.j];
+      const lab = angL ? `${nm} ${a.toFixed(1)}°` : t === 0 && k.j ? `${nm} ${k.cents >= 0 ? '+' : '−'}${Math.abs(k.cents).toFixed(1)}` : nm;
+      const [lx, ly] = polar(cx, cy, top + 20, a);
+      el('text', { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': k.j === 0 ? 600 : 400, fill: col, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' }, svg, lab);
+    }
+    el('circle', { cx, cy, r: 2.5, fill: C.muted }, svg);
+  }
+
+  function update() {
+    draw();
+    const K = keys(), first = nameOf(start), last = nameOf(start + 11);
+    const up = K.filter(k => k.k > 0).sort((a, b) => a.k - b.k), down = K.filter(k => k.k < 0).sort((a, b) => b.k - a.k);
+    const list = arr => arr.map(k => `${k.name} ${k.cents >= 0 ? '+' : '−'}${Math.abs(k.cents).toFixed(1)}`).join(', ');
+    let l1, l2;
+    if (t === 0) {
+      l1 = `<b>Pythagoras's keys.</b> Every line is still straight: the octaves are exactly ×2 in both tunings, so each key still lands at one angle on every lap. What changes is where each line points. Each exact hop of ×1½ is <b>${HOP.toFixed(2)} cents</b> wider than the piano's seven keys, so a key reached by k hops sits k × ${HOP.toFixed(2)} cents from the piano's.`;
+      l2 = `Hops up from C, in cents against the piano: ${list(up)}.` + (down.length ? ` Hops down: ${list(down)}.` : '') + ' C itself doesn\'t move.';
+    } else if (t === 1) {
+      l1 = '<b>The piano\'s keys.</b> Every key is ×1.0595 of the one below, so the lines sit where figure 1 put them.';
+      l2 = 'Drag <b>Tuning</b> to Pythagoras\'s keys, or tap the chip. Watch the lines turn, not bend.';
+    } else {
+      l1 = `<b>${pct()}%</b> of the way from Pythagoras's keys to the piano's. The in-between frames are only there to show the movement. Nobody tunes to them.`;
+      l2 = 'At every point on the way, each key still has one angle on every lap.';
+    }
+    $('out').innerHTML = `<p>${l1}</p><p>${l2}</p>`;
+    $('key').style.visibility = t === 1 ? 'hidden' : 'visible';
+    $('key').innerHTML = `<span><i style="background:${C.up}"></i>above the piano's key</span><span><i style="background:${C.down}"></i>below it</span><span><i style="background:${C.dot}"></i>within 2.5 cents</span>`;
+    $('whyChain').textContent = `Twelve keys need eleven exact hops; the twelfth, from ${last} on up to ${first}, can't be exact. It is ${(12 * HOP).toFixed(1)} cents narrow: the wolf. Which chain you pick decides where the wolf goes and which keys lean up or down. That is a choice, not a measurement.`;
+    $('rule').innerHTML = (ruleOK ? '' : '<span class="bad">Rule check failed. </span>') +
+      `<b>Rule:</b> Pythagoras's keys are hops of exactly ×1½ along the chain ${first} to ${last}, halved back into the octave; the piano's keys are ×1.0595 per key. In between, each key is (Pythagoras's)<sup>1 − t</sup> × (piano's)<sup>t</sup>, with t = ${pct()}%. Each key is placed at 360° × (ratio − 1) on every lap from C1 to C8. Radius: ${trueR ? 'proportional to frequency' : 'each octave adds the same width'}.`;
+    document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.t === t)));
+    try { parent.postMessage({ spiralEmbed: 'tuning', height: Math.ceil(document.querySelector('.wrap').getBoundingClientRect().height) + 2 }, '*'); } catch (e) {}
+  }
+
+  function go(target) {
+    cancelAnimationFrame(anim);
+    const from = t, t0 = performance.now(), dur = 1300;
+    const step = now => {
+      const u = Math.min(1, (now - t0) / dur), k = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+      t = u === 1 ? target : from + (target - from) * k; $('t').value = Math.round(t * 1000); update();
+      if (u < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }
+  document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => go(+b.dataset.t)));
+  $('t').addEventListener('input', e => { cancelAnimationFrame(anim); t = +e.target.value / 1000; update(); });
+  $('chain').addEventListener('change', e => { start = +e.target.value; update(); });
+  $('trueR').addEventListener('change', e => { trueR = e.target.checked; update(); });
+  $('ghost').addEventListener('change', e => { ghost = e.target.checked; update(); });
+  $('angL').addEventListener('change', e => { angL = e.target.checked; update(); });
+  $('play').addEventListener('click', () => {
+    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    const K = keys();
+    [...K.map(k => blend(k)), 2].forEach((q, i) => tone(C4 * q, i * 0.3, 0.28));
+  });
+  new ResizeObserver(() => update()).observe(document.querySelector('.wrap'));
+  update();
+})();
+</script>
+</body>
+</html>

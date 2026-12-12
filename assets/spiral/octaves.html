@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Octaves as Laps</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --code: #1c2128; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --dot: #f2cc60; --hop: #3fb950; --miss: #f85149;
+    --line: #6e7681; --note: #c9d1d9;
+  }
+  html, body { margin: 0; background: transparent; color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  .wrap { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { font-family: inherit; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 8px 0 4px; }
+  .row > span { font-size: 12px; color: var(--muted); }
+  .chip { background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 999px; padding: 3px 11px; }
+  .chip[aria-pressed="true"] { color: var(--text); background: var(--code); border-color: var(--accent); }
+  .readout { background: var(--code); border-radius: 6px; padding: 8px 10px; font-size: 13.5px; min-height: 6.2em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .readout p { margin: 0; }
+  .readout p + p { margin-top: 4px; color: var(--muted); }
+  .readout p b { color: var(--text); }
+  .drawn { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px 8px; margin-top: 10px; font-size: 12.5px; }
+  .drawn legend { color: var(--muted); font-size: 12px; padding: 0 4px; }
+  .drawn label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; margin-top: 4px; }
+  .drawn input { accent-color: var(--accent); }
+  .drawn .why { color: var(--muted); font-size: 12px; margin: 1px 0 0 22px; }
+  .rule { font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 8px; margin-top: 12px; }
+  .rule b { color: var(--text); font-weight: 600; }
+  .rule .bad { color: var(--miss); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <svg id="v" aria-label="Seven octaves of the piano, C1 to C8, as one spiral: each lap is one octave, spaced by hertz, so every C lines up at the top and every G sits just short of halfway round"></svg>
+  <div class="row"><span>Show</span>
+    <button class="chip" data-s="0" aria-pressed="true">C only</button>
+    <button class="chip" data-s="1" aria-pressed="false">C and G</button>
+    <button class="chip" data-s="2" aria-pressed="false">All twelve keys</button>
+  </div>
+  <div class="readout" id="out" aria-live="polite"></div>
+  <fieldset class="drawn">
+    <legend>What's measured, and what's only drawn</legend>
+    <label><input type="checkbox" id="trueR"> True radius</label>
+    <p class="why" id="whyR"></p>
+    <label><input type="checkbox" id="angL"> Label the angles</label>
+    <p class="why">The angle is the measurement: 360° × (frequency ÷ the C below − 1). Tick to print it on every spoke.</p>
+  </fieldset>
+  <p class="rule" id="rule"></p>
+</div>
+
+<script>
+(() => {
+  // ---- The rules. Every position on screen comes from these. ----
+  const C1 = 440 * 2 ** (-45 / 12);                        // the piano's lowest C, 32.70 Hz
+  const LAPS = 7;                                          // C1 to C8: seven octaves
+  const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+  const key = j => 2 ** (j / 12);                          // the piano's keys: each ×1.0595 of the one below
+  const ang = q => 360 * (q - 1);                          // the frequency ring's rule, q = frequency ÷ the C below
+  let show = 0, trueR = false, angL = false;
+  // radius of the point q of the way through octave o (o = 0 for C1–C2), with the outer edge at R
+  const rad = (o, q, R) => trueR ? R * 2 ** o * q / 2 ** LAPS : R * (0.14 + 0.86 * (o + q - 1) / LAPS);
+
+  // The code checks its own rules: every C lands at 0° and every G at the same angle on every lap,
+  // and with the true radius every C sits at exactly twice the radius of the C inside it.
+  function check() {
+    const was = trueR; let ok = true;
+    for (let o = 0; o < LAPS; o++) {
+      if (Math.abs(ang(key(0))) > 1e-12 || Math.abs(ang(key(7)) - 360 * (2 ** (7 / 12) - 1)) > 1e-12) ok = false;
+      trueR = true; if (Math.abs(rad(o + 1, 1, 1) / rad(o, 1, 1) - 2) > 1e-12) ok = false;
+    }
+    trueR = was; return ok;
+  }
+  const ruleOK = check();
+
+  const $ = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, parent, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const a in attrs) e.setAttribute(a, attrs[a]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const cv = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const C = { text: cv('--text'), muted: cv('--muted'), card: cv('--card'), dot: cv('--dot'), hop: cv('--hop'), line: cv('--line'), note: cv('--note') };
+  const polar = (cx, cy, r, a) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
+  const shown = j => show === 2 || j === 0 || (show === 1 && j === 7);
+  let picked = null;
+
+  let ctx;
+  function play(f) {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.1);
+      o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + 1.2);
+    } catch (e) {}
+  }
+
+  function draw() {
+    const w = Math.max(280, Math.round($('v').getBoundingClientRect().width || 600));
+    const svg = $('v'); svg.replaceChildren();
+    const H = Math.round(Math.min(Math.max(w * 0.9, 340), 560));
+    const R = Math.min(w / 2 - 44, (H - 64) / 2), cx = w / 2, cy = 32 + R;
+    svg.setAttribute('viewBox', `0 0 ${w} ${H}`); svg.setAttribute('height', H);
+    // the spiral itself: one lap per octave
+    const pts = [];
+    for (let i = 0; i <= 1400; i++) { const s = LAPS * i / 1400, o = Math.min(Math.floor(s), LAPS - 1), q = 1 + (s - o); pts.push(polar(cx, cy, rad(o, q, R), ang(q))); }
+    el('path', { d: 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L'), fill: 'none', stroke: C.line, 'stroke-width': 1.6 }, svg);
+    // spokes, then keys
+    const fs = 11;
+    for (let j = 0; j < 12; j++) {
+      if (!shown(j)) continue;
+      const a = ang(key(j)), top = j === 0 ? rad(LAPS, 1, R) : rad(LAPS - 1, key(j), R);
+      const [x2, y2] = polar(cx, cy, top + 6, a);
+      const col = j === 0 ? C.dot : j === 7 ? C.hop : C.note;
+      el('line', { x1: cx, y1: cy, x2, y2, stroke: col, 'stroke-width': 1, 'stroke-opacity': 0.45, 'stroke-dasharray': '3 4' }, svg);
+      const [lx, ly] = polar(cx, cy, top + 18, a);
+      el('text', { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': fs, 'font-weight': j === 0 || j === 7 ? 600 : 400, fill: j === 0 ? C.dot : j === 7 ? C.hop : C.muted, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' }, svg,
+        NAMES[j] + (angL ? ' ' + a.toFixed(1) + '°' : ''));
+    }
+    for (let o = 0; o <= LAPS; o++) for (let j = 0; j < 12; j++) {
+      if (!shown(j) || (o === LAPS && j)) continue;
+      const q = key(j), [x, y] = polar(cx, cy, rad(o, q, R), ang(q));
+      const col = j === 0 ? C.dot : j === 7 ? C.hop : C.note, big = j === 0 || j === 7;
+      const isPick = picked && picked[0] === o && picked[1] === j;
+      el('circle', { cx: x, cy: y, r: big ? 4.6 : 3.4, fill: col, 'fill-opacity': big ? 1 : 0.75, stroke: isPick ? C.text : '#0d1117', 'stroke-width': isPick ? 2 : 1 }, svg);
+      const hit = el('circle', { cx: x, cy: y, r: 10, fill: 'transparent', style: 'cursor:pointer' }, svg);
+      hit.addEventListener('click', () => { picked = [o, j]; play(C1 * 2 ** o * q); update(); });
+      // octave numbers beside the Cs (and Gs), where there's room between laps
+      if (show < 2 && big) {
+        const gap = rad(Math.min(o + 1, LAPS), q, R) - rad(o, q, R);
+        if (gap >= 15 || o === LAPS) {
+          const n = (j === 0 ? 'C' : 'G') + (o + 1);
+          const ty = j === 0 ? y - Math.min(gap, 24) / 2 + 4 : y + Math.min(gap, 24) / 2 + 4;
+          el('text', { x: j === 0 ? x + 8 : x - 8, y: o === LAPS ? y + 4 : ty, 'text-anchor': j === 0 ? 'start' : 'end', 'font-size': 10.5, fill: C.muted, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' }, svg, n);
+        }
+      }
+    }
+    el('circle', { cx, cy, r: 2.5, fill: C.muted }, svg);
+  }
+
+  function update() {
+    draw();
+    const cs = Array.from({ length: LAPS + 1 }, (_, o) => (C1 * 2 ** o).toFixed(1)).join(', ');
+    let l1 = show === 0
+      ? `<b>Every C sits at the top, on one straight line from the centre.</b> Each C is exactly twice the C inside it: ${cs} Hz. ×2 is one whole lap, so the octaves line up.`
+      : show === 1
+      ? `<b>Every G sits 179.4° round from the C below it</b>, 0.6° short of the half turn, and it does on every lap: each G is ×1.4983 of its C, in every octave. So the Gs make a second straight line, almost opposite the Cs.`
+      : `<b>All twelve keys, seven octaves.</b> Each key lands at the same angle on every lap, so each key gets its own straight line. The lines spread out towards the end of each lap, where each key is a bigger leap in hertz.`;
+    if (picked) {
+      const [o, j] = picked, f = C1 * 2 ** o * key(j), n = NAMES[j] + (o + 1);
+      l1 = `<b>${n}: ${f.toFixed(1)} Hz</b>, ${ang(key(j)).toFixed(1)}° round its lap. ` + l1;
+    }
+    const l2 = trueR
+      ? 'True radius: the distance from the centre is proportional to hertz. Every lap is twice the size of the one inside it, and twice as long, so C1 to C3 crowd into the middle. Tap a dot to hear it.'
+      : 'Fitted radius: each lap adds the same width, so all seven octaves can be seen. The angles are the same either way. Tap a dot to hear it.';
+    $('out').innerHTML = `<p>${l1}</p><p>${l2}</p>`;
+    $('whyR').textContent = trueR
+      ? 'On: radius proportional to hertz. C8 sits 128 times as far from the centre as C1, so the low octaves shrink towards the centre. At every C the spiral turns slightly more steeply outwards, where the doubling starts again.'
+      : 'Off: each lap adds the same width, so seven octaves fit. That is a drawing choice. Only the angles are measurements.';
+    $('rule').innerHTML = (ruleOK ? '' : '<span class="bad">Rule check failed. </span>') +
+      `<b>Rule:</b> each key is placed at 360° × (frequency ÷ the C below − 1), on the lap for its octave. Keys: the piano's, each ×1.0595 of the one below, from C1 (${C1.toFixed(2)} Hz) to C8. Radius: ${trueR ? 'proportional to frequency' : 'each octave adds the same width'}.`;
+    document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === show)));
+    try { parent.postMessage({ spiralEmbed: 'octaves', height: Math.ceil(document.querySelector('.wrap').getBoundingClientRect().height) + 2 }, '*'); } catch (e) {}
+  }
+
+  document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { show = +b.dataset.s; picked = null; update(); }));
+  $('trueR').addEventListener('change', e => { trueR = e.target.checked; update(); });
+  $('angL').addEventListener('change', e => { angL = e.target.checked; update(); });
+  new ResizeObserver(() => update()).observe(document.querySelector('.wrap'));
+  update();
+})();
+</script>
+</body>
+</html>
