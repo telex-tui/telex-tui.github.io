@@ -62,21 +62,40 @@
   const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
   const key = j => 2 ** (j / 12);                          // the piano's keys: each ×1.0595 of the one below
   const ang = q => 360 * (q - 1);                          // the frequency ring's rule, q = frequency ÷ the C below
-  let show = 0, trueR = false, angL = false;
+  let show = 0, trueR = false, angL = false, picked = null;
   // radius of the point q of the way through octave o (o = 0 for C1–C2), with the outer edge at R
-  const rad = (o, q, R) => trueR ? R * 2 ** o * q / 2 ** LAPS : R * (0.14 + 0.86 * (o + q - 1) / LAPS);
+  const radFit = (o, q, R) => R * (0.14 + 0.86 * (o + q - 1) / LAPS);   // drawn: each lap the same width
+  const radTrue = (o, q, R) => R * 2 ** o * q / 2 ** LAPS;              // measured: proportional to hertz
 
   // The code checks its own rules: every C lands at 0° and every G at the same angle on every lap,
   // and with the true radius every C sits at exactly twice the radius of the C inside it.
   function check() {
-    const was = trueR; let ok = true;
     for (let o = 0; o < LAPS; o++) {
-      if (Math.abs(ang(key(0))) > 1e-12 || Math.abs(ang(key(7)) - 360 * (2 ** (7 / 12) - 1)) > 1e-12) ok = false;
-      trueR = true; if (Math.abs(rad(o + 1, 1, 1) / rad(o, 1, 1) - 2) > 1e-12) ok = false;
+      if (Math.abs(ang(key(0))) > 1e-12 || Math.abs(ang(key(7)) - 360 * (2 ** (7 / 12) - 1)) > 1e-12) return false;
+      if (Math.abs(radTrue(o + 1, 1, 1) / radTrue(o, 1, 1) - 2) > 1e-12) return false;
     }
-    trueR = was; return ok;
+    return true;
   }
   const ruleOK = check();
+
+  // ---- Animation. Every switch glides; nothing jumps. ----
+  // A.r: 0 = fitted radius, 1 = true radius. A.vis[j]: how far key j has appeared. A.lab: angle labels.
+  const A = { r: 0, lab: 0, vis: Array.from({ length: 12 }, (_, j) => j === 0 ? 1 : 0) };
+  const rad = (o, q, R) => radFit(o, q, R) * (1 - A.r) + radTrue(o, q, R) * A.r;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tw = new Map(); let raf = 0;
+  const ease = u => u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+  function animTo(id, get, set, to, dur = 900, delay = 0) {
+    if (reduce) { set(to); update(); return; }
+    tw.set(id, { from: get(), to, set, t0: performance.now() + delay, dur });
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  function frame(now) {
+    raf = 0;
+    for (const [id, a] of tw) { const u = Math.max(0, Math.min(1, (now - a.t0) / a.dur)); a.set(a.from + (a.to - a.from) * ease(u)); if (u >= 1) tw.delete(id); }
+    update();
+    if (tw.size) raf = requestAnimationFrame(frame);
+  }
 
   const $ = id => document.getElementById(id);
   const NS = 'http://www.w3.org/2000/svg';
@@ -91,7 +110,6 @@
   const C = { text: cv('--text'), muted: cv('--muted'), card: cv('--card'), dot: cv('--dot'), hop: cv('--hop'), line: cv('--line'), note: cv('--note') };
   const polar = (cx, cy, r, a) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
   const shown = j => show === 2 || j === 0 || (show === 1 && j === 7);
-  let picked = null;
 
   let ctx;
   function play(f) {
@@ -114,33 +132,38 @@
     const pts = [];
     for (let i = 0; i <= 1400; i++) { const s = LAPS * i / 1400, o = Math.min(Math.floor(s), LAPS - 1), q = 1 + (s - o); pts.push(polar(cx, cy, rad(o, q, R), ang(q))); }
     el('path', { d: 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L'), fill: 'none', stroke: C.line, 'stroke-width': 1.6 }, svg);
-    // spokes, then keys
-    const fs = 11;
+    // spokes, growing out from the centre as each key appears
     for (let j = 0; j < 12; j++) {
-      if (!shown(j)) continue;
+      const v = A.vis[j]; if (v < 0.01) continue;
       const a = ang(key(j)), top = j === 0 ? rad(LAPS, 1, R) : rad(LAPS - 1, key(j), R);
-      const [x2, y2] = polar(cx, cy, top + 6, a);
+      const [x2, y2] = polar(cx, cy, (top + 6) * v, a);
       const col = j === 0 ? C.dot : j === 7 ? C.hop : C.note;
-      el('line', { x1: cx, y1: cy, x2, y2, stroke: col, 'stroke-width': 1, 'stroke-opacity': 0.45, 'stroke-dasharray': '3 4' }, svg);
+      el('line', { x1: cx, y1: cy, x2, y2, stroke: col, 'stroke-width': 1, 'stroke-opacity': 0.45 * v, 'stroke-dasharray': '3 4' }, svg);
       const [lx, ly] = polar(cx, cy, top + 18, a);
-      el('text', { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': fs, 'font-weight': j === 0 || j === 7 ? 600 : 400, fill: j === 0 ? C.dot : j === 7 ? C.hop : C.muted, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' }, svg,
-        NAMES[j] + (angL ? ' ' + a.toFixed(1) + '°' : ''));
+      const lab = { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': j === 0 || j === 7 ? 600 : 400, fill: j === 0 ? C.dot : j === 7 ? C.hop : C.muted, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' };
+      // the plain name and the name with its angle cross-fade
+      if (A.lab < 0.99) el('text', { ...lab, opacity: v * (1 - A.lab) }, svg, NAMES[j]);
+      if (A.lab > 0.01) el('text', { ...lab, opacity: v * A.lab }, svg, NAMES[j] + ' ' + a.toFixed(1) + '°');
     }
     for (let o = 0; o <= LAPS; o++) for (let j = 0; j < 12; j++) {
-      if (!shown(j) || (o === LAPS && j)) continue;
+      const v = A.vis[j]; if (v < 0.01 || (o === LAPS && j)) continue;
       const q = key(j), [x, y] = polar(cx, cy, rad(o, q, R), ang(q));
       const col = j === 0 ? C.dot : j === 7 ? C.hop : C.note, big = j === 0 || j === 7;
       const isPick = picked && picked[0] === o && picked[1] === j;
-      el('circle', { cx: x, cy: y, r: big ? 4.6 : 3.4, fill: col, 'fill-opacity': big ? 1 : 0.75, stroke: isPick ? C.text : '#0d1117', 'stroke-width': isPick ? 2 : 1 }, svg);
-      const hit = el('circle', { cx: x, cy: y, r: 10, fill: 'transparent', style: 'cursor:pointer' }, svg);
-      hit.addEventListener('click', () => { picked = [o, j]; play(C1 * 2 ** o * q); update(); });
-      // octave numbers beside the Cs (and Gs), where there's room between laps
-      if (show < 2 && big) {
+      el('circle', { cx: x, cy: y, r: (big ? 4.6 : 3.4) * v, fill: col, 'fill-opacity': (big ? 1 : 0.75) * v, stroke: isPick ? C.text : '#0d1117', 'stroke-width': isPick ? 2 : 1, 'stroke-opacity': v }, svg);
+      if (v > 0.5) {
+        const hit = el('circle', { cx: x, cy: y, r: 10, fill: 'transparent', style: 'cursor:pointer' }, svg);
+        hit.addEventListener('click', () => { picked = [o, j]; play(C1 * 2 ** o * q); update(); });
+      }
+      // octave numbers beside the Cs (and Gs), where there's room between laps; they fade with the room
+      const fade = big ? Math.max(0, Math.min(1, (2 - A.vis[1]) - 1)) : 0;
+      if (fade > 0.01) {
         const gap = rad(Math.min(o + 1, LAPS), q, R) - rad(o, q, R);
-        if (gap >= 15 || o === LAPS) {
+        const room = o === LAPS ? 1 : Math.max(0, Math.min(1, (gap - 11) / 6));
+        if (room > 0.01) {
           const n = (j === 0 ? 'C' : 'G') + (o + 1);
           const ty = j === 0 ? y - Math.min(gap, 24) / 2 + 4 : y + Math.min(gap, 24) / 2 + 4;
-          el('text', { x: j === 0 ? x + 8 : x - 8, y: o === LAPS ? y + 4 : ty, 'text-anchor': j === 0 ? 'start' : 'end', 'font-size': 10.5, fill: C.muted, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' }, svg, n);
+          el('text', { x: j === 0 ? x + 8 : x - 8, y: o === LAPS ? y + 4 : ty, 'text-anchor': j === 0 ? 'start' : 'end', 'font-size': 10.5, fill: C.muted, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke', opacity: fade * room * v }, svg, n);
         }
       }
     }
@@ -172,9 +195,14 @@
     try { parent.postMessage({ spiralEmbed: 'octaves', height: Math.ceil(document.querySelector('.wrap').getBoundingClientRect().height) + 2 }, '*'); } catch (e) {}
   }
 
-  document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { show = +b.dataset.s; picked = null; update(); }));
-  $('trueR').addEventListener('change', e => { trueR = e.target.checked; update(); });
-  $('angL').addEventListener('change', e => { angL = e.target.checked; update(); });
+  document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+    show = +b.dataset.s; picked = null;
+    // keys appear or leave in order round the lap, so the eye can follow them
+    for (let j = 1; j < 12; j++) animTo('v' + j, () => A.vis[j], v => { A.vis[j] = v; }, shown(j) ? 1 : 0, 650, shown(j) ? j * 45 : 0);
+    update();
+  }));
+  $('trueR').addEventListener('change', e => { trueR = e.target.checked; animTo('r', () => A.r, v => { A.r = v; }, trueR ? 1 : 0, 1400); });
+  $('angL').addEventListener('change', e => { angL = e.target.checked; animTo('lab', () => A.lab, v => { A.lab = v; }, angL ? 1 : 0, 600); });
   new ResizeObserver(() => update()).observe(document.querySelector('.wrap'));
   update();
 })();

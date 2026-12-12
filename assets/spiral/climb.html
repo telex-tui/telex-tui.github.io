@@ -71,7 +71,7 @@
   const octOf = x => Math.floor(Math.log2(x) + 1e-12);
   const inOct = x => x / 2 ** octOf(x);
   const ang = q => 360 * (q - 1);
-  const rad = (o, q, R) => trueR ? R * 2 ** o * q / 2 ** LAPS : R * (0.14 + 0.86 * (o + q - 1) / LAPS);
+  const radFit = (o, q, R) => R * (0.14 + 0.86 * (o + q - 1) / LAPS), radTrue = (o, q, R) => R * 2 ** o * q / 2 ** LAPS;
   const missOf = (tt = t) => inOct(land(12, tt)) - 1;                // past the top, as a multiple of the C it should have hit
 
   // The code checks its own rules: twelve exact hops are 531441/4096 = 129.746 × C1, which is
@@ -86,6 +86,27 @@
   }
   const ruleOK = check();
 
+  // ---- Animation. Every switch glides; nothing jumps. ----
+  // A.f: 0 = every hop where its frequency is, 1 = folded into middle C's lap. A.r: radius, fitted to true.
+  const A = { f: 0, r: 0 };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tw = new Map(); let raf = 0;
+  const ease = u => u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+  function animTo(id, get, set, to, dur = 900) {
+    if (reduce) { set(to); update(); return; }
+    tw.set(id, { from: get(), to, set, t0: performance.now(), dur });
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  function frame(now) {
+    raf = 0;
+    for (const [id, a] of tw) { const u = Math.min(1, (now - a.t0) / a.dur); a.set(a.from + (a.to - a.from) * ease(u)); if (u >= 1) tw.delete(id); }
+    update();
+    if (tw.size) raf = requestAnimationFrame(frame);
+  }
+  const rad = (o, q, R) => radFit(o, q, R) * (1 - A.r) + radTrue(o, q, R) * A.r;
+  // a landing's radius slides between its own lap and middle C's lap; its angle never changes
+  const radOf = (x, R) => { const q = inOct(x); return rad(octOf(x), q, R) * (1 - A.f) + rad(MID, q, R) * A.f; };
+
   const $ = id => document.getElementById(id);
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs, parent, text) => {
@@ -99,13 +120,12 @@
   const C = { text: cv('--text'), muted: cv('--muted'), card: cv('--card'), dot: cv('--dot'), hop: cv('--hop'), hop2: cv('--hop2'), miss: cv('--miss'), line: cv('--line'), note: cv('--note') };
   const polar = (cx, cy, r, a) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
   const pct = () => t === 0 ? 0 : t === 1 ? 100 : Math.min(99, Math.max(1, Math.round(t * 100)));
-  // where landing x sits: its lap and its place in that lap
-  const where = x => fold ? [MID, inOct(x)] : [octOf(x), inOct(x)];
   const spiralPts = (s0, s1, cx, cy, R, n = 200) => {
     const p = [];
     for (let i = 0; i <= n; i++) { const s = s0 + (s1 - s0) * i / n, o = Math.min(Math.floor(s + 1e-12), LAPS), q = 1 + (s - o); p.push(polar(cx, cy, rad(o, q, R), ang(q))); }
     return 'M' + p.map(v => v[0].toFixed(1) + ' ' + v[1].toFixed(1)).join(' L');
   };
+  const lbl = (x, y, anchor, size, weight, fill, op, txt, svg) => { if (op > 0.01) el('text', { x, y, 'text-anchor': anchor, 'font-size': size, 'font-weight': weight, fill, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke', opacity: op }, svg, txt); };
 
   function draw() {
     const w = Math.max(280, Math.round($('v').getBoundingClientRect().width || 600));
@@ -114,46 +134,45 @@
     const R = Math.min(w / 2 - 50, (H - 70) / 2) * 0.97, cx = w / 2, cy = 36 + R;
     svg.setAttribute('viewBox', `0 0 ${w} ${H}`); svg.setAttribute('height', H);
     el('path', { d: spiralPts(0, LAPS, cx, cy, R, 1400), fill: 'none', stroke: C.line, 'stroke-width': 1.4 }, svg);
-    el('path', { d: spiralPts(LAPS, LAPS + 0.06, cx, cy, R, 30), fill: 'none', stroke: C.line, 'stroke-width': 1.4, 'stroke-dasharray': '3 3' }, svg);
-    // the piano's keys, faintly; the Cs brighter
+    el('path', { d: spiralPts(LAPS, LAPS + 0.06, cx, cy, R, 30), fill: 'none', stroke: C.line, 'stroke-width': 1.4, 'stroke-dasharray': '3 3', opacity: 1 - A.f }, svg);
+    // the piano's keys, faintly; the Cs brighter. Laps other than middle C's fade as the landings fold.
     for (let o = 0; o <= LAPS; o++) for (let j = 0; j < 12; j++) {
       if (o === LAPS && j) continue;
-      if (fold && o !== MID && !(o === MID + 1 && j === 0)) continue;
+      const keep = o === MID || (o === MID + 1 && j === 0) ? 1 : 1 - A.f;
+      if (keep < 0.01) continue;
       const q = 2 ** (j / 12), [x, y] = polar(cx, cy, rad(o, q, R), ang(q));
-      el('circle', { cx: x, cy: y, r: j ? 2.4 : 3.6, fill: j ? C.note : C.dot, 'fill-opacity': j ? 0.35 : 0.9 }, svg);
+      el('circle', { cx: x, cy: y, r: j ? 2.4 : 3.6, fill: j ? C.note : C.dot, 'fill-opacity': (j ? 0.35 : 0.9) * keep }, svg);
     }
     const n = Math.min(shown, 12);
-    // each hop, drawn as the stretch of spiral it climbs (unfolded) or as a chord (folded)
+    // each hop: the stretch of spiral it climbs (fading as the landings fold), and a chord (appearing)
     for (let k = 1; k <= n; k++) {
-      const [o0, q0] = where(land(k - 1)), [o1, q1] = where(land(k));
-      const col = k % 2 ? C.hop : C.hop2;
-      if (fold) {
-        const [x0, y0] = polar(cx, cy, rad(o0, q0, R) - 3, ang(q0)), [x1, y1] = polar(cx, cy, rad(o1, q1, R) - 3, ang(q1));
-        el('line', { x1: x0, y1: y0, x2: x1, y2: y1, stroke: col, 'stroke-width': k === n ? 2.2 : 1.4, 'stroke-opacity': 0.8 }, svg);
-      } else {
-        el('path', { d: spiralPts(o0 + q0 - 1, o1 + q1 - 1, cx, cy, R), fill: 'none', stroke: col, 'stroke-width': k === n ? 4 : 3, 'stroke-opacity': 0.85, 'stroke-linecap': 'round' }, svg);
+      const x0 = land(k - 1), x1 = land(k), col = k % 2 ? C.hop : C.hop2;
+      if (A.f < 0.99) el('path', { d: spiralPts(octOf(x0) + inOct(x0) - 1, octOf(x1) + inOct(x1) - 1, cx, cy, R), fill: 'none', stroke: col, 'stroke-width': k === n ? 4 : 3, 'stroke-opacity': 0.85 * (1 - A.f), 'stroke-linecap': 'round' }, svg);
+      if (A.f > 0.01) {
+        const [ax, ay] = polar(cx, cy, radOf(x0, R) - 3, ang(inOct(x0))), [bx, by] = polar(cx, cy, radOf(x1, R) - 3, ang(inOct(x1)));
+        el('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: col, 'stroke-width': k === n ? 2.2 : 1.4, 'stroke-opacity': 0.8 * A.f }, svg);
       }
     }
     for (let k = 0; k <= n; k++) {
-      const [o, q] = where(land(k)), r = rad(o, q, R), [x, y] = polar(cx, cy, r, ang(q));
-      el('circle', { cx: x, cy: y, r: k === 12 ? 5 : 3.8, fill: k === 0 ? C.dot : C.hop, stroke: '#0d1117', 'stroke-width': 1 }, svg);
-      const gap = rad(Math.max(o - 1, 0), q, R);
-      const [lx, ly] = polar(cx, cy, k ? (r + gap) / 2 : r - 12, ang(q));
-      if (k && (r - gap > 13 || fold)) el('text', { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': 10, fill: C.hop, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' }, svg, k);
+      const x = land(k), q = inOct(x), r = radOf(x, R), [px, py] = polar(cx, cy, r, ang(q));
+      el('circle', { cx: px, cy: py, r: k === 12 ? 5 : 3.8, fill: k === 0 ? C.dot : C.hop, stroke: '#0d1117', 'stroke-width': 1 }, svg);
+      const inner = rad(Math.max(octOf(x) - 1, 0), q, R) * (1 - A.f) + rad(MID - 1, q, R) * A.f;
+      const [lx, ly] = polar(cx, cy, (r + inner) / 2, ang(q));
+      if (k) lbl(lx, ly + 4, 'middle', 10, 400, C.hop, Math.max(0, Math.min(1, (r - inner - 9) / 5)), k, svg);
     }
-    // labels for the start and the target
-    const tgtO = fold ? MID : LAPS;
-    if (!fold) { const [sx, sy] = polar(cx, cy, rad(0, 1, R), 0); el('text', { x: sx - 8, y: sy + 4, 'text-anchor': 'end', 'font-size': 10.5, fill: C.dot, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' }, svg, 'C1'); }
-    else { const [ux, uy] = polar(cx, cy, rad(MID + 1, 1, R), 0); el('text', { x: ux - 8, y: uy + 4, 'text-anchor': 'end', 'font-size': 10.5, fill: C.dot, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' }, svg, 'C5'); }
-    const [tx, ty] = polar(cx, cy, rad(tgtO, 1, R), 0);
-    el('text', { x: tx - 8, y: ty - 6, 'text-anchor': 'end', 'font-size': 11, 'font-weight': 600, fill: C.dot, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' }, svg, fold ? 'C4' : 'C8');
+    // labels for the start and the target cross-fade between the two views
+    const at = (o, dy, anchor, txt, op, size, weight) => { const [x, y] = polar(cx, cy, rad(o, 1, R), 0); lbl(x - 8, y + dy, anchor, size, weight, C.dot, op, txt, svg); };
+    at(0, 4, 'end', 'C1', 1 - A.f, 10.5, 400);
+    at(LAPS, -6, 'end', 'C8', 1 - A.f, 11, 600);
+    at(MID, -6, 'end', 'C4', A.f, 11, 600);
+    at(MID + 1, 4, 'end', 'C5', A.f, 10.5, 400);
     // the miss, as an arc just outside the lap where the twelfth hop lands
     if (n === 12 && missOf() > 1e-9) {
-      const a2 = ang(1 + missOf()), base = rad(tgtO, 1, R), arc = [];
+      const a2 = ang(1 + missOf()), base = rad(LAPS, 1, R) * (1 - A.f) + rad(MID, 1, R) * A.f, arc = [];
       for (let i = 0; i <= 20; i++) arc.push(polar(cx, cy, base + 9, a2 * i / 20));
       el('path', { d: 'M' + arc.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L'), fill: 'none', stroke: C.miss, 'stroke-width': 5, 'stroke-linecap': 'round' }, svg);
       const [mx, my] = polar(cx, cy, base + 22, a2 / 2 + 6);
-      el('text', { x: mx, y: my, 'text-anchor': 'start', 'font-size': 11, 'font-weight': 600, fill: C.miss, stroke: C.card, 'stroke-width': 3, 'paint-order': 'stroke' }, svg, `${a2.toFixed(1)}°`);
+      lbl(mx, my, 'start', 11, 600, C.miss, 1, `${a2.toFixed(1)}°`, svg);
     }
     el('circle', { cx, cy, r: 2.5, fill: C.muted }, svg);
   }
@@ -183,10 +202,10 @@
     try { parent.postMessage({ spiralEmbed: 'climb', height: Math.ceil(document.querySelector('.wrap').getBoundingClientRect().height) + 2 }, '*'); } catch (e) {}
   }
 
-  function drawHops() { clearInterval(anim); shown = 0; update(); anim = setInterval(() => { shown++; update(); if (shown >= 12) clearInterval(anim); }, 300); }
+  function drawHops() { clearInterval(anim); shown = 0; update(); anim = setInterval(() => { shown++; update(); if (shown >= 12) clearInterval(anim); }, reduce ? 0 : 300); }
   let ctx;
-  function tone(f, at, dur, vol) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime + at;
+  function tone(f, when, dur, vol) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime + when;
     o.type = 'triangle'; o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02); g.gain.setValueAtTime(vol, t0 + dur - 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + dur + 0.05);
@@ -200,8 +219,8 @@
   });
   $('again').addEventListener('click', drawHops);
   $('t').addEventListener('input', e => { t = +e.target.value / 1000; update(); });
-  $('fold').addEventListener('change', e => { fold = e.target.checked; update(); });
-  $('trueR').addEventListener('change', e => { trueR = e.target.checked; update(); });
+  $('fold').addEventListener('change', e => { fold = e.target.checked; animTo('f', () => A.f, v => { A.f = v; }, fold ? 1 : 0, 1500); });
+  $('trueR').addEventListener('change', e => { trueR = e.target.checked; animTo('r', () => A.r, v => { A.r = v; }, trueR ? 1 : 0, 1400); });
   new ResizeObserver(() => update()).observe(document.querySelector('.wrap'));
   update();
 })();
