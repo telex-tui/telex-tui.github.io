@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learning to Make Music, Part 3: Notes, the Piano Roll and MIDI - Telex</title>
+  <meta name="description" content="A piano roll puts pitch up the side and time across. Write a bassline over your drums, lock it to C minor, and hear that a MIDI note is an instruction, not a sound.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Learning to Make Music, Part 3: Notes, the Piano Roll and MIDI</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 3 of 4 in <a href="#series-index">Learning to Make Music</a>.</p>
+      <p class="series-nav">Previous: <a href="draft66-part2.html">Part 2: Rhythm on a Grid</a> | Next: <a href="draft66-part4.html">Part 4: Shaping a Sound</a></p>
+<p>Drums only say <em>when</em>. Notes also say <em>which pitch</em>. A DAW shows them on a <strong>piano roll</strong>: a keyboard turned on its side, with pitch going up the left and time going across, on the same sixteen steps as <a href="draft66-part2.html">Part 2</a>.</p>
+
+<h2>1. Rows are keys, and keys are frequencies</h2>
+<p>Each row is one key, from C2 at the bottom to C3 at the top: thirteen keys, one octave of a bass. The labels give each key's frequency. Every key up multiplies the frequency by about 1.0595, and twelve keys up doubles it, which is why C3 is twice C2. <a href="draft58-part1.html">Frequencies of C major, Part 1</a> shows where that 1.0595 comes from.</p>
+
+<h2>2. Write a bassline</h2>
+<p>Click in the grid to add a note, and drag right to make it longer. Click a note to remove it. Your drums from Part 2 play underneath; switch them off with <strong>With your drums</strong> if you want to hear the bass alone.</p>
+<figure class="embed">
+  <iframe src="../assets/learn-daw/notes.html" title="A piano roll from C2 to C3 across sixteen steps, with each key's frequency, starting basslines, a C minor scale lock, an instrument switch and four goals" height="800" loading="lazy"></iframe>
+</figure>
+<p>A good place to start is a long note on beat 1, on the same step as the kick. Bass and kick are both low, and lining them up makes the bottom of the song feel solid.</p>
+
+<h2>3. A note is an instruction, not a sound</h2>
+<p>What you've written is <strong>MIDI</strong>: a list of instructions. Each note says which key, when it starts and how long it lasts; a real MIDI note also says how hard it's played. It holds no sound at all. Switch <strong>Play it with</strong> to Organ or Bell: the notes don't change, and they sound completely different.</p>
+<p>That's why a DAW lets you change the instrument on a part at any time, or fix one wrong note without playing the whole part again. A recording of a real bass, which comes later in the series, is sound itself, and can't be edited like this.</p>
+
+<h2>4. Scales: seven keys out of twelve</h2>
+<p>Most songs use only some of the twelve keys. Choose <strong>C minor only</strong> and the keys outside the C minor scale are dimmed and locked: C, D, E♭, F, G, A♭ and B♭ are left. Any line you write with them fits with any other. Many DAWs have a lock like this, and it's a good way to write without wrong notes while you learn.</p>
+<p><a href="draft58-part6.html">Frequencies of C major, Part 6</a> shows why seven particular keys out of twelve sound like they belong together.</p>
+<aside class="note"><strong>Musicians:</strong> MIDI note 60 is middle C (C4). The piano roll here runs from MIDI 36 to 48.</aside>
+<p>Your bassline is saved. <a href="draft66-part4.html">Part 4</a> changes how it sounds.</p>
+
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><a href="draft66-part1.html">Part 1: Beats and Tempo</a></li>
+          <li><a href="draft66-part2.html">Part 2: Rhythm on a Grid</a></li>
+          <li><strong>Part 3: Notes, the Piano Roll and MIDI</strong></li>
+          <li><a href="draft66-part4.html">Part 4: Shaping a Sound</a></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+  <script>
+    // Let each embed size its own frame.
+    window.addEventListener('message', function (e) {
+      if (!e.data || typeof e.data.height !== 'number') return;
+      document.querySelectorAll('.embed iframe').forEach(function (f) {
+        if (f.contentWindow === e.source) f.style.height = Math.ceil(e.data.height) + 'px';
+      });
+    });
+  </script>
+</body>
+</html>

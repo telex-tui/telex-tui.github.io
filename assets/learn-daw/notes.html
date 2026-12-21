@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Piano Roll</title>
+<link rel="stylesheet" href="daw.css">
+<style>
+  #roll { touch-action: none; cursor: crosshair; user-select: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row">
+    <button class="go" id="play" aria-pressed="false">&#9654; Play</button>
+    <button class="chip" id="withDrums" aria-pressed="true">With your drums</button>
+    <span class="lbl">Start from</span>
+    <span id="presets">
+      <button class="chip" data-v="clear">Empty</button>
+      <button class="chip" data-v="roots">Root notes</button>
+      <button class="chip" data-v="octaves">Octave jumps</button>
+      <button class="chip" data-v="walk">Walking line</button>
+    </span>
+  </div>
+  <svg id="roll" viewBox="0 0 640 312" aria-label="Piano roll: thirteen notes from C2 to C3 down the side, sixteen steps across. Click to add a note, drag right to lengthen it, click a note to remove it"></svg>
+  <div class="row">
+    <span class="lbl">Notes</span>
+    <span id="scale">
+      <button class="chip" data-v="any" aria-pressed="true">Any note</button>
+      <button class="chip" data-v="minor" aria-pressed="false">C minor only</button>
+    </span>
+  </div>
+  <div class="row">
+    <span class="lbl">Play it with</span>
+    <span id="inst">
+      <button class="chip" data-v="bass" aria-pressed="true">Your bass sound</button>
+      <button class="chip" data-v="organ" aria-pressed="false">Organ</button>
+      <button class="chip" data-v="bell" aria-pressed="false">Bell</button>
+    </span>
+  </div>
+  <div class="readout" id="readout"><p>Click a note name to hear it. Click in the grid to add a note, and drag right to make it longer.</p></div>
+  <fieldset class="goals">
+    <legend>Try this</legend>
+    <div class="goal" id="g1"><span class="mark">○</span><span>Put a note on beat 1, the first step.</span></div>
+    <div class="goal" id="g2"><span class="mark">○</span><span>Make a note that lasts a whole beat (4 steps) or more, by dragging right.</span></div>
+    <div class="goal" id="g3"><span class="mark">○</span><span>Write a line that uses at least 4 different notes.</span></div>
+    <div class="goal" id="g4"><span class="mark">○</span><span>Play your line with another instrument. The notes stay the same; only the sound changes.</span></div>
+  </fieldset>
+</div>
+<script src="daw.js"></script>
+<script>
+{
+  const $ = DAW.$, roll = $('roll'), playBtn = $('play');
+  const TOP = 48, LOW = 36;                       // C3 down to C2
+  const LX = 96, CW = 34, RH = 22, HY = 20;       // label width, cell width, row height, header
+  const OTHER = {
+    organ: { wave: 'square', cutoff: 2500, res: 0.5, envAmt: 0, a: 0.01, d: 0.1, s: 1, r: 0.05, oct: 1, vol: 0.45 },
+    bell:  { wave: 'sine', cutoff: 8000, res: 0.5, envAmt: 0, a: 0.002, d: 0.8, s: 0, r: 0.6, oct: 2, vol: 0.8 }
+  };
+  let song = DAW.song.load(), scale = 'any', inst = 'bass', withDrums = true, drag = null, playhead = null;
+  const patch = () => inst === 'bass' ? song.patch : OTHER[inst];
+  const allowed = m => scale === 'any' || DAW.inScale(m, DAW.C_MINOR);
+  const rowY = m => HY + (TOP - m) * RH;
+
+  function draw() {
+    roll.innerHTML = '';
+    for (let i = 0; i < 16; i++) {
+      DAW.svg('text', { x: LX + i * CW + 4, y: 14, 'font-size': 11, fill: i % 4 ? 'var(--muted)' : 'var(--text)' }, roll)
+        .textContent = i % 4 ? '·' : 'Beat ' + (i / 4 + 1);
+    }
+    for (let m = TOP; m >= LOW; m--) {
+      const y = rowY(m), ok = allowed(m), black = DAW.isBlack(m);
+      DAW.svg('rect', { x: 0, y, width: LX - 4, height: RH - 1, rx: 3, fill: black ? '#0b0e13' : '#d9dee5', opacity: ok ? 1 : 0.25, 'data-m': m }, roll);
+      DAW.svg('text', { x: 6, y: y + 15, 'font-size': 11.5, fill: black ? 'var(--text)' : '#111', opacity: ok ? 1 : 0.4, 'pointer-events': 'none' }, roll).textContent = DAW.name(m);
+      DAW.svg('text', { x: LX - 10, y: y + 15, 'text-anchor': 'end', 'font-size': 10, fill: black ? 'var(--muted)' : '#555', opacity: ok ? 1 : 0.4, 'pointer-events': 'none' }, roll).textContent = DAW.hz(m).toFixed(1) + ' Hz';
+      for (let i = 0; i < 16; i++) {
+        DAW.svg('rect', { x: LX + i * CW, y, width: CW - 1, height: RH - 1,
+          fill: !ok ? '#0f1318' : Math.floor(i / 4) % 2 ? '#20262e' : 'var(--code)' }, roll);
+      }
+    }
+    for (let i = 0; i <= 16; i += 4) DAW.svg('line', { x1: LX + i * CW - 0.5, x2: LX + i * CW - 0.5, y1: HY, y2: rowY(LOW) + RH, stroke: 'var(--muted)', 'stroke-width': 1 }, roll);
+    song.bass.forEach(n => {
+      DAW.svg('rect', { x: LX + n.step * CW + 1, y: rowY(n.midi) + 2, width: n.len * CW - 3, height: RH - 5, rx: 4,
+        fill: 'var(--purple)', stroke: '#e2c9ff', 'stroke-width': 1 }, roll);
+    });
+    playhead = DAW.svg('rect', { x: LX, y: HY, width: CW - 1, height: (TOP - LOW + 1) * RH, fill: 'var(--yellow)', opacity: 0.12, visibility: 'hidden', 'pointer-events': 'none' }, roll);
+  }
+
+  function goals() {
+    const b = song.bass;
+    DAW.goal($('g1'), b.some(n => n.step === 0));
+    DAW.goal($('g2'), b.some(n => n.len >= 4));
+    DAW.goal($('g3'), new Set(b.map(n => n.midi)).size >= 4);
+  }
+  function save() { DAW.song.save(song); goals(); }
+  function tell(m) {
+    $('readout').innerHTML = '<p><b>' + DAW.name(m) + '</b> · MIDI note ' + m + ' · <b>' + DAW.hz(m).toFixed(2) + ' Hz</b></p>' +
+      '<p>Each step up is one key, and multiplies the frequency by 1.0595. Twelve steps up doubles it: an octave.</p>';
+  }
+  function hear(m, len) { DAW.note(patch(), m, DAW.ctx().currentTime + 0.01, len || 0.3); tell(m); }
+
+  // Pointer: add, lengthen, remove
+  function at(e) {
+    const r = roll.getBoundingClientRect(), k = 640 / r.width;
+    const x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k;
+    return { x, col: Math.floor((x - LX) / CW), m: TOP - Math.floor((y - HY) / RH) };
+  }
+  function clearOverlaps(keep) {
+    song.bass = song.bass.filter(n => n === keep || n.step + n.len <= keep.step || n.step >= keep.step + keep.len);
+  }
+  roll.addEventListener('pointerdown', e => {
+    const p = at(e);
+    if (p.m < LOW || p.m > TOP) return;
+    if (p.x < LX) { hear(p.m); return; }
+    if (p.col < 0 || p.col > 15) return;
+    const hit = song.bass.find(n => n.midi === p.m && p.col >= n.step && p.col < n.step + n.len);
+    if (hit) { song.bass = song.bass.filter(n => n !== hit); save(); draw(); return; }
+    if (!allowed(p.m)) return;
+    drag = { step: p.col, len: 1, midi: p.m };
+    song.bass.push(drag); clearOverlaps(drag);
+    roll.setPointerCapture(e.pointerId);
+    hear(p.m); draw();
+  });
+  roll.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const p = at(e), len = Math.max(1, Math.min(16 - drag.step, p.col - drag.step + 1));
+    if (len !== drag.len) { drag.len = len; clearOverlaps(drag); draw(); }
+  });
+  const end = () => { if (drag) { drag = null; save(); } };
+  roll.addEventListener('pointerup', end);
+  roll.addEventListener('pointercancel', end);
+
+  // Presets, scale lock, instrument
+  const PRESETS = {
+    clear: [],
+    roots: [[0, 3, 36], [4, 3, 36], [8, 3, 43], [12, 3, 41]],
+    octaves: [0, 2, 4, 6, 8, 10, 12, 14].map((s, i) => [s, 1, i % 2 ? 48 : 36]),
+    walk: [36, 38, 39, 41, 43, 41, 39, 38].map((m, i) => [i * 2, 2, m])
+  };
+  DAW.chips($('presets'), v => { song.bass = PRESETS[v].map(([step, len, midi]) => ({ step, len, midi })); save(); draw(); });
+  DAW.chips($('scale'), v => { scale = v; draw(); });
+  DAW.chips($('inst'), v => { inst = v; if (v !== 'bass' && song.bass.length) DAW.goal($('g4'), true); });
+  $('withDrums').addEventListener('click', () => {
+    withDrums = !withDrums; $('withDrums').setAttribute('aria-pressed', withDrums ? 'true' : 'false');
+  });
+
+  // Playback
+  const clock = DAW.Clock({ bpm: song.bpm, onStep(step, t) {
+    if (withDrums) DAW.DRUMS.forEach(d => { if (song.drums[d.id][step]) DAW.drum(d.id, t, d.id === 'hat' && step % 4 ? 0.7 : 1); });
+    song.bass.forEach(n => { if (n.step === step) DAW.note(patch(), n.midi, t, n.len * clock.stepDur() * 0.92); });
+    DAW.at(t, () => { if (clock.running && playhead) { playhead.setAttribute('x', LX + step * CW); playhead.setAttribute('visibility', 'visible'); } });
+  }});
+  playBtn.addEventListener('click', () => {
+    if (clock.running) {
+      clock.stop(); playhead.setAttribute('visibility', 'hidden');
+      playBtn.innerHTML = '&#9654; Play'; playBtn.setAttribute('aria-pressed', 'false');
+    } else {
+      clock.bpm = song.bpm; clock.start();
+      playBtn.innerHTML = '&#9632; Stop'; playBtn.setAttribute('aria-pressed', 'true');
+    }
+  });
+  DAW.song.onChange(s => { song = s; clock.bpm = s.bpm; draw(); goals(); });
+
+  draw(); goals();
+  DAW.fit();
+}
+</script>
+</body>
+</html>

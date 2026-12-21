@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shaping a Sound</title>
+<link rel="stylesheet" href="daw.css">
+<style>
+  .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 10px; }
+  .panel { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+  .panel h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+  .panel h3 span { color: var(--muted); font-weight: 400; }
+  .panel .slider label { min-width: 70px; font-size: 12.5px; }
+  .panel .slider output { min-width: 62px; font-size: 12.5px; }
+  .panel.osc { grid-column: 1 / -1; }
+  .panel.osc .row { margin: 4px 0; }
+  #scope { height: 110px; background: var(--code); border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row">
+    <button class="go" id="loop" aria-pressed="false">&#9654; Play your bassline</button>
+    <button class="plain" id="one">Play one note</button>
+    <button class="chip" id="withDrums" aria-pressed="true">With your drums</button>
+  </div>
+  <div class="row">
+    <span class="lbl">Presets</span>
+    <span id="presets">
+      <button class="chip" data-v="Pluck">Pluck</button>
+      <button class="chip" data-v="Sub">Sub</button>
+      <button class="chip" data-v="Acid">Acid</button>
+      <button class="chip" data-v="Warm">Warm</button>
+    </span>
+  </div>
+  <canvas id="scope" aria-label="The sound's wave: the oscillator's shape when stopped, the live output while playing"></canvas>
+  <div class="panels">
+    <div class="panel osc">
+      <h3>1 · Oscillator <span>the raw tone</span></h3>
+      <div class="row" id="waves">
+        <button class="chip" data-v="sine">Sine</button>
+        <button class="chip" data-v="triangle">Triangle</button>
+        <button class="chip" data-v="sawtooth">Saw</button>
+        <button class="chip" data-v="square">Square</button>
+      </div>
+      <p class="hint">Sine is one pure frequency. The others add harmonics above it, which the filter can then take away.</p>
+    </div>
+    <div class="panel">
+      <h3>2 · Filter <span>takes away the highs</span></h3>
+      <svg id="curve" viewBox="0 0 300 90" aria-label="The filter's frequency response: frequencies to the right of the cutoff are turned down"></svg>
+      <div class="slider"><label for="cut">Cutoff</label><input id="cut" type="range" min="0" max="100" step="0.5"><output id="cutOut"></output></div>
+      <div class="slider"><label for="res">Resonance</label><input id="res" type="range" min="0.5" max="20" step="0.5"><output id="resOut"></output></div>
+      <div class="slider"><label for="amt">Env amount</label><input id="amt" type="range" min="0" max="5" step="0.1"><output id="amtOut"></output></div>
+    </div>
+    <div class="panel">
+      <h3>3 · Envelope <span>how it moves over time</span></h3>
+      <svg id="adsr" viewBox="0 0 300 90" aria-label="The envelope: attack, decay, sustain and release"></svg>
+      <div class="slider"><label for="a">Attack</label><input id="a" type="range" min="0" max="100" step="0.5"><output id="aOut"></output></div>
+      <div class="slider"><label for="d">Decay</label><input id="d" type="range" min="0" max="100" step="0.5"><output id="dOut"></output></div>
+      <div class="slider"><label for="s">Sustain</label><input id="s" type="range" min="0" max="100" step="1"><output id="sOut"></output></div>
+      <div class="slider"><label for="r">Release</label><input id="r" type="range" min="0" max="100" step="0.5"><output id="rOut"></output></div>
+    </div>
+  </div>
+  <p class="hint" id="note"></p>
+  <fieldset class="goals">
+    <legend>Try this</legend>
+    <div class="goal" id="g1"><span class="mark">○</span><span>Hear all four oscillator shapes.</span></div>
+    <div class="goal" id="g2"><span class="mark">○</span><span>While the bassline plays, close the cutoff below 150 Hz, then open it past 2,000 Hz.</span></div>
+    <div class="goal" id="g3"><span class="mark">○</span><span>Turn the resonance past 10 and hear the filter start to whistle.</span></div>
+    <div class="goal" id="g4"><span class="mark">○</span><span>Make a short pluck: sustain at 0 and decay under 0.2 s.</span></div>
+  </fieldset>
+</div>
+<script src="daw.js"></script>
+<script>
+{
+  const $ = DAW.$;
+  let song = DAW.song.load(), withDrums = true;
+  const p = song.patch;
+  const heard = new Set(); let wentLow = false;
+  const FALLBACK = [[0, 3, 36], [4, 3, 36], [8, 3, 43], [12, 3, 41]].map(([step, len, midi]) => ({ step, len, midi }));
+  const line = () => song.bass.length ? song.bass : FALLBACK;
+
+  // Slider mappings: log for frequency, squared for times
+  const cutFrom = v => 40 * Math.pow(200, v / 100), cutTo = c => 100 * Math.log(c / 40) / Math.log(200);
+  const tFrom = (v, max, min) => min + Math.pow(v / 100, 2) * max, tTo = (t, max, min) => 100 * Math.sqrt(Math.max(0, t - min) / max);
+  const ms = t => t < 1 ? Math.round(t * 1000) + ' ms' : t.toFixed(2) + ' s';
+  const hz = f => f < 1000 ? Math.round(f) + ' Hz' : (f / 1000).toFixed(f < 10000 ? 2 : 1) + ' kHz';
+
+  function syncControls() {
+    $('cut').value = cutTo(p.cutoff); $('res').value = p.res; $('amt').value = p.envAmt;
+    $('a').value = tTo(p.a, 1, 0.002); $('d').value = tTo(p.d, 1.5, 0.01); $('s').value = p.s * 100; $('r').value = tTo(p.r, 1.5, 0.01);
+    document.querySelectorAll('#waves .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === p.wave ? 'true' : 'false'));
+    show();
+  }
+  function show() {
+    $('cutOut').textContent = hz(p.cutoff); $('resOut').textContent = p.res.toFixed(1);
+    $('amtOut').textContent = p.envAmt.toFixed(1) + ' oct';
+    $('aOut').textContent = ms(p.a); $('dOut').textContent = ms(p.d); $('sOut').textContent = Math.round(p.s * 100) + '%'; $('rOut').textContent = ms(p.r);
+    drawCurve(); drawAdsr(); if (!clock.running) drawIdle();
+    $('note').textContent = p.wave === 'sine' && p.cutoff < 600
+      ? 'A low sine is almost all bass. Laptop and phone speakers can barely play it: try headphones.' : '';
+    DAW.goal($('g3'), p.res > 10);
+    DAW.goal($('g4'), p.s <= 0.001 && p.d < 0.2);
+  }
+  function changed() { song.patch = p; DAW.song.save(song); show(); }
+
+  const bind = (id, set) => $(id).addEventListener('input', () => { set(+$(id).value); changed(); });
+  bind('cut', v => {
+    p.cutoff = cutFrom(v);
+    if (clock.running && p.cutoff < 150) wentLow = true;
+    if (clock.running && wentLow && p.cutoff > 2000) DAW.goal($('g2'), true);
+  });
+  bind('res', v => { p.res = v; });
+  bind('amt', v => { p.envAmt = v; });
+  bind('a', v => { p.a = tFrom(v, 1, 0.002); });
+  bind('d', v => { p.d = tFrom(v, 1.5, 0.01); });
+  bind('s', v => { p.s = v / 100; });
+  bind('r', v => { p.r = tFrom(v, 1.5, 0.01); });
+  DAW.chips($('waves'), v => {
+    p.wave = v; heard.add(v); changed();
+    if (heard.size === 4) DAW.goal($('g1'), true);
+    if (!clock.running) playOne();
+  });
+  DAW.chips($('presets'), v => { Object.assign(p, DAW.PRESETS[v]); heard.add(p.wave); changed(); syncControls(); if (!clock.running) playOne(); });
+
+  // Filter curve, measured from a real Web Audio filter
+  const probe = new OfflineAudioContext(1, 128, 44100).createBiquadFilter();
+  const N = 120, freqs = new Float32Array(N), mag = new Float32Array(N), ph = new Float32Array(N);
+  for (let i = 0; i < N; i++) freqs[i] = 30 * Math.pow(16000 / 30, i / (N - 1));
+  function drawCurve() {
+    const v = $('curve'); v.innerHTML = '';
+    probe.type = 'lowpass'; probe.frequency.value = p.cutoff; probe.Q.value = p.res;
+    probe.getFrequencyResponse(freqs, mag, ph);
+    const y = db => 30 - db * 1.4;            // 0 dB at y=30
+    let d = '';
+    for (let i = 0; i < N; i++) {
+      const db = Math.max(-40, Math.min(25, 20 * Math.log10(mag[i] || 1e-6)));
+      d += (i ? 'L' : 'M') + (i * 300 / (N - 1)).toFixed(1) + ' ' + Math.min(86, y(db)).toFixed(1);
+    }
+    DAW.svg('line', { x1: 0, x2: 300, y1: 30, y2: 30, stroke: 'var(--border)', 'stroke-dasharray': '3 3' }, v);
+    DAW.svg('path', { d: d + 'L300 86L0 86Z', fill: 'var(--accent)', opacity: 0.15 }, v);
+    DAW.svg('path', { d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2 }, v);
+    const cx = 300 * Math.log(p.cutoff / 30) / Math.log(16000 / 30);
+    DAW.svg('line', { x1: cx, x2: cx, y1: 4, y2: 86, stroke: 'var(--yellow)', opacity: 0.6 }, v);
+    [['low', 2, 'start'], ['high', 298, 'end']].forEach(([s, x, a]) => DAW.svg('text', { x, y: 84, 'text-anchor': a, 'font-size': 10, fill: 'var(--muted)' }, v).textContent = s);
+  }
+  // Envelope shape: attack, decay to sustain, hold, release
+  function drawAdsr() {
+    const v = $('adsr'); v.innerHTML = '';
+    // attack, decay and release share 220 px to scale; the held part is a fixed 70 px
+    const k = 220 / Math.max(0.3, p.a + p.d + p.r);
+    const x1 = 5 + p.a * k, x2 = x1 + p.d * k, x3 = x2 + 70, x4 = x3 + p.r * k, top = 8, bot = 80;
+    const sy = bot - (bot - top) * p.s;
+    const d = `M5 ${bot}L${x1} ${top}L${x2} ${sy}L${x3} ${sy}L${x4} ${bot}`;
+    DAW.svg('path', { d: d + 'Z', fill: 'var(--green)', opacity: 0.12 }, v);
+    DAW.svg('path', { d, fill: 'none', stroke: 'var(--green)', 'stroke-width': 2 }, v);
+    [['A', (5 + x1) / 2], ['D', (x1 + x2) / 2], ['S', (x2 + x3) / 2], ['R', (x3 + x4) / 2]].forEach(([s, x]) =>
+      DAW.svg('text', { x, y: 89, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, v).textContent = s);
+    DAW.svg('line', { x1: x3, x2: x3, y1: top, y2: bot, stroke: 'var(--border)', 'stroke-dasharray': '2 3' }, v);
+  }
+
+  // Scope: the ideal shape when idle, the real output while playing
+  const cv = $('scope'), g = cv.getContext('2d');
+  function size() { const r = cv.getBoundingClientRect(); cv.width = r.width * devicePixelRatio; cv.height = r.height * devicePixelRatio; }
+  function trace(pts, color) {
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.strokeStyle = '#30363d'; g.beginPath(); g.moveTo(0, cv.height / 2); g.lineTo(cv.width, cv.height / 2); g.stroke();
+    g.strokeStyle = color; g.lineWidth = 2 * devicePixelRatio; g.beginPath();
+    pts.forEach((y, i) => { const x = i / (pts.length - 1) * cv.width, yy = cv.height / 2 - y * cv.height * 0.4; i ? g.lineTo(x, yy) : g.moveTo(x, yy); });
+    g.stroke();
+  }
+  function drawIdle() {
+    const pts = [];
+    for (let i = 0; i <= 400; i++) {
+      const ph = (i / 400 * 3) % 1;
+      pts.push(p.wave === 'sine' ? Math.sin(ph * 2 * Math.PI)
+        : p.wave === 'square' ? (ph < 0.5 ? 1 : -1)
+        : p.wave === 'sawtooth' ? 1 - 2 * ph
+        : 4 * Math.abs(ph - 0.5) - 1);
+    }
+    trace(pts, '#8b949e');
+  }
+  const buf = new Float32Array(2048);
+  function live() {
+    if (!clock.running) { drawIdle(); return; }
+    DAW.analyser.getFloatTimeDomainData(buf);
+    let start = 0;
+    for (let i = 1; i < 1024; i++) if (buf[i - 1] < 0 && buf[i] >= 0) { start = i; break; }
+    const pts = Array.from(buf.subarray(start, start + 1000), v => Math.max(-1.2, Math.min(1.2, v * 2.2)));
+    trace(pts, '#bc8cff');
+    requestAnimationFrame(live);
+  }
+
+  // Playback
+  const clock = DAW.Clock({ bpm: song.bpm, onStep(step, t) {
+    if (withDrums) DAW.DRUMS.forEach(d => { if (song.drums[d.id][step]) DAW.drum(d.id, t, d.id === 'hat' && step % 4 ? 0.7 : 1); });
+    line().forEach(n => { if (n.step === step) DAW.note(p, n.midi, t, n.len * clock.stepDur() * 0.92); });
+  }});
+  function playOne() { DAW.note(p, 36, DAW.ctx().currentTime + 0.01, 0.5); }
+  $('one').addEventListener('click', playOne);
+  $('withDrums').addEventListener('click', () => { withDrums = !withDrums; $('withDrums').setAttribute('aria-pressed', withDrums ? 'true' : 'false'); });
+  $('loop').addEventListener('click', () => {
+    const b = $('loop');
+    if (clock.running) { clock.stop(); b.innerHTML = song.bass.length ? '&#9654; Play your bassline' : '&#9654; Play a bassline'; b.setAttribute('aria-pressed', 'false'); drawIdle(); }
+    else { song = Object.assign(DAW.song.load(), { patch: p }); clock.bpm = song.bpm; clock.start(); b.innerHTML = '&#9632; Stop'; b.setAttribute('aria-pressed', 'true'); wentLow = false; live(); }
+  });
+  if (!song.bass.length) $('loop').innerHTML = '&#9654; Play a bassline';
+
+  window.addEventListener('resize', () => { size(); if (!clock.running) drawIdle(); });
+  size(); syncControls();
+  DAW.fit();
+}
+</script>
+</body>
+</html>

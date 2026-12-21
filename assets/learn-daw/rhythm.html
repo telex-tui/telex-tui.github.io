@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Step Sequencer</title>
+<link rel="stylesheet" href="daw.css">
+<style>
+  .grid { display: grid; grid-template-columns: 64px repeat(16, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+  .grid .head { font-size: 11px; color: var(--muted); text-align: left; padding-left: 2px; }
+  .grid .head.beat { color: var(--text); }
+  .name { background: transparent; border: 0; color: var(--muted); font-size: 12px; text-align: left; padding: 0 4px;
+    min-height: 30px; border-radius: 4px; }
+  .name:hover { color: var(--text); }
+  .cell { border: 1px solid var(--border); border-radius: 4px; background: var(--code); min-height: 30px; padding: 0; }
+  .cell.alt { background: #20262e; }
+  .cell[aria-pressed="true"] { background: var(--c); border-color: var(--c); }
+  .cell.now { outline: 2px solid var(--yellow); outline-offset: -1px; }
+  @media (max-width: 520px) { .grid { grid-template-columns: 48px repeat(16, minmax(0, 1fr)); gap: 2px; } .cell, .name { min-height: 26px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row">
+    <button class="go" id="play" aria-pressed="false">&#9654; Play</button>
+    <span class="lbl">Start from</span>
+    <span id="presets">
+      <button class="chip" data-v="clear">Empty</button>
+      <button class="chip" data-v="four">Four on the floor</button>
+      <button class="chip" data-v="back">Backbeat</button>
+      <button class="chip" data-v="half">Half-time</button>
+      <button class="chip" data-v="break">Breakbeat</button>
+    </span>
+  </div>
+  <div class="grid" id="grid" role="grid" aria-label="Drum steps: four sounds, sixteen steps in one bar"></div>
+  <div class="slider">
+    <label for="bpm">Tempo</label>
+    <input id="bpm" type="range" min="60" max="180" step="1" value="100">
+    <output id="bpmOut">100 BPM</output>
+  </div>
+  <p class="hint">Click a square to switch a hit on or off. Click a sound's name to hear it alone. Your pattern is saved as you go.</p>
+  <fieldset class="goals">
+    <legend>Try this</legend>
+    <div class="goal" id="g1"><span class="mark">○</span><span><b>Four on the floor:</b> a kick on all four beats, and nowhere else.</span></div>
+    <div class="goal" id="g2"><span class="mark">○</span><span><b>Backbeat:</b> a snare or clap on beats 2 and 4.</span></div>
+    <div class="goal" id="g3"><span class="mark">○</span><span><b>Eighth notes:</b> a hi-hat on every other step, starting on beat 1.</span></div>
+    <div class="goal" id="g4"><span class="mark">○</span><span><b>Half-time:</b> move the snare to beat 3 only, with no other snare or clap. The same tempo now feels half as fast.</span></div>
+  </fieldset>
+</div>
+<script src="daw.js"></script>
+<script>
+{
+  const $ = DAW.$, grid = $('grid'), playBtn = $('play'), bpm = $('bpm');
+  let song = DAW.song.load();
+  const cellEls = {};
+
+  // Header: beat numbers over steps 1, 5, 9, 13
+  grid.appendChild(document.createElement('span'));
+  for (let i = 0; i < 16; i++) {
+    const h = document.createElement('span');
+    h.className = 'head' + (i % 4 === 0 ? ' beat' : '');
+    h.textContent = i % 4 === 0 ? i / 4 + 1 : '·';
+    grid.appendChild(h);
+  }
+  DAW.DRUMS.forEach(d => {
+    const n = document.createElement('button');
+    n.className = 'name'; n.textContent = d.label; n.title = 'Hear the ' + d.label.toLowerCase();
+    n.addEventListener('click', () => DAW.drum(d.id, DAW.ctx().currentTime + 0.01));
+    grid.appendChild(n);
+    cellEls[d.id] = [];
+    for (let i = 0; i < 16; i++) {
+      const c = document.createElement('button');
+      c.className = 'cell' + (Math.floor(i / 4) % 2 ? ' alt' : '');
+      c.style.setProperty('--c', d.color);
+      c.setAttribute('aria-label', d.label + ', step ' + (i + 1));
+      c.addEventListener('click', () => {
+        song.drums[d.id][i] = !song.drums[d.id][i];
+        if (song.drums[d.id][i] && !clock.running) DAW.drum(d.id, DAW.ctx().currentTime + 0.01);
+        changed();
+      });
+      grid.appendChild(c);
+      cellEls[d.id].push(c);
+    }
+  });
+
+  const steps = list => Array.from({ length: 16 }, (_, i) => list.includes(i));
+  const EVENS = [0, 2, 4, 6, 8, 10, 12, 14];
+  const PRESETS = {
+    clear: { kick: [], snare: [], hat: [], clap: [] },
+    four:  { kick: [0, 4, 8, 12], snare: [], hat: [2, 6, 10, 14], clap: [4, 12] },
+    back:  { kick: [0, 8, 10], snare: [4, 12], hat: EVENS, clap: [] },
+    half:  { kick: [0, 10], snare: [8], hat: EVENS, clap: [] },
+    break: { kick: [0, 6, 10], snare: [4, 12, 15], hat: EVENS, clap: [] }
+  };
+  DAW.chips($('presets'), v => {
+    const p = PRESETS[v];
+    DAW.DRUMS.forEach(d => { song.drums[d.id] = steps(p[d.id]); });
+    changed();
+  });
+
+  function same(row, list) { return row.every((on, i) => on === list.includes(i)); }
+  function render() {
+    DAW.DRUMS.forEach(d => cellEls[d.id].forEach((c, i) => c.setAttribute('aria-pressed', song.drums[d.id][i] ? 'true' : 'false')));
+    const k = song.drums.kick, s = song.drums.snare, cl = song.drums.clap, h = song.drums.hat;
+    DAW.goal($('g1'), same(k, [0, 4, 8, 12]));
+    DAW.goal($('g2'), (s[4] || cl[4]) && (s[12] || cl[12]));
+    DAW.goal($('g3'), EVENS.every(i => h[i]));
+    DAW.goal($('g4'), s[8] && s.filter(Boolean).length === 1 && !cl.some(Boolean));
+  }
+  function changed() { DAW.song.save(song); render(); }
+
+  const clock = DAW.Clock({ bpm: song.bpm, onStep(step, t) {
+    DAW.DRUMS.forEach(d => { if (song.drums[d.id][step]) DAW.drum(d.id, t, d.id === 'hat' && step % 4 ? 0.7 : 1); });
+    DAW.at(t, () => {
+      if (!clock.running) return;
+      DAW.DRUMS.forEach(d => cellEls[d.id].forEach((c, i) => c.classList.toggle('now', i === step)));
+    });
+  }});
+  function setBpm(n) { clock.bpm = n; bpm.value = n; $('bpmOut').textContent = n + ' BPM'; }
+  setBpm(song.bpm);
+  bpm.addEventListener('input', () => { song.bpm = +bpm.value; setBpm(song.bpm); DAW.song.save(song); });
+
+  playBtn.addEventListener('click', () => {
+    if (clock.running) {
+      clock.stop();
+      document.querySelectorAll('.cell.now').forEach(c => c.classList.remove('now'));
+      playBtn.innerHTML = '&#9654; Play'; playBtn.setAttribute('aria-pressed', 'false');
+    } else {
+      clock.start(); playBtn.innerHTML = '&#9632; Stop'; playBtn.setAttribute('aria-pressed', 'true');
+    }
+  });
+  // Follow changes made in another lesson on the page (the tempo in lesson 1, say)
+  DAW.song.onChange(s => { song = s; setBpm(s.bpm); render(); });
+
+  render();
+  DAW.fit();
+}
+</script>
+</body>
+</html>
