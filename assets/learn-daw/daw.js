@@ -28,28 +28,8 @@
   DAW.now = function () { return ctx ? ctx.currentTime : 0; };
   // How late the sound reaches the speakers, in seconds.
   DAW.latency = function () { return ctx ? (ctx.outputLatency || 0) + (ctx.baseLatency || 0) : 0; };
-  // ctx.currentTime is the audio being *prepared*, which runs ahead of what's coming out of the
-  // speakers by an amount that varies. getOutputTimestamp says which audio-clock time was playing
-  // at which performance.now() moment, so it maps between "heard" and "on screen" exactly.
-  function stamp() {
-    if (!ctx || !ctx.getOutputTimestamp) return null;
-    const ts = ctx.getOutputTimestamp();
-    return ts && ts.performanceTime > 0 ? ts : null; // 0 until the speakers have started
-  }
-  // The audio-clock time the listener was hearing at a moment on the performance clock,
-  // such as an event's timeStamp.
-  DAW.heardAt = function (perfTime) {
-    const ts = stamp();
-    if (ts) return ts.contextTime + (perfTime - ts.performanceTime) / 1000;
-    return DAW.now() - DAW.latency() - (performance.now() - perfTime) / 1000;
-  };
-  // Run fn when the sound scheduled at audio-clock time t is heard (for lights and playheads).
-  DAW.at = function (t, fn) {
-    const ts = stamp();
-    const ms = ts ? (t - ts.contextTime) * 1000 - (performance.now() - ts.performanceTime)
-                  : (t - DAW.now() + DAW.latency()) * 1000;
-    setTimeout(fn, Math.max(0, ms));
-  };
+  // Run fn when the audio clock reaches time t (for lights and playheads).
+  DAW.at = function (t, fn) { setTimeout(fn, Math.max(0, (t - DAW.now()) * 1000)); };
 
   // ── Notes ─────────────────────────────────────────────────────
   const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
