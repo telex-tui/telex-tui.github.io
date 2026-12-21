@@ -110,7 +110,7 @@
   function changed() { DAW.song.save(song); render(); }
 
   const clock = DAW.Clock({ bpm: song.bpm, onStep(step, t) {
-    DAW.DRUMS.forEach(d => { if (song.drums[d.id][step]) DAW.drum(d.id, t, d.id === 'hat' && step % 4 ? 0.7 : 1); });
+    DAW.DRUMS.forEach(d => { if (song.drums[d.id][step]) DAW.drum(d.id, t, d.id === 'hat' && step % 4 ? 0.85 : 1); });
     DAW.at(t, () => {
       if (!clock.running) return;
       DAW.DRUMS.forEach(d => cellEls[d.id].forEach((c, i) => c.classList.toggle('now', i === step)));

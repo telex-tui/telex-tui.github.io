@@ -76,7 +76,8 @@
     const v = vel == null ? 1 : vel;
     if (name === 'kick') toneHit(t, 'sine', 150, 45, 1.0 * v, 0.35);
     else if (name === 'snare') { noiseHit(t, 'highpass', 1200, 0.7, 0.6 * v, 0.18); toneHit(t, 'triangle', 190, 170, 0.4 * v, 0.1); }
-    else if (name === 'hat') noiseHit(t, 'highpass', 7000, 0.7, 0.3 * v, 0.05);
+    // Hi-hat: bright noise. It needs to be loud: all its energy is high up, where small speakers are weakest.
+    else if (name === 'hat') noiseHit(t, 'highpass', 5000, 0.7, 1.0 * v, 0.09);
     else if (name === 'clap') {
       const g = noiseHit(t, 'bandpass', 1500, 1.2, 0.8 * v, 0.22);
       // three quick bursts, like several hands

@@ -146,7 +146,7 @@
 
   // Playback
   const clock = DAW.Clock({ bpm: song.bpm, onStep(step, t) {
-    if (withDrums) DAW.DRUMS.forEach(d => { if (song.drums[d.id][step]) DAW.drum(d.id, t, d.id === 'hat' && step % 4 ? 0.7 : 1); });
+    if (withDrums) DAW.DRUMS.forEach(d => { if (song.drums[d.id][step]) DAW.drum(d.id, t, d.id === 'hat' && step % 4 ? 0.85 : 1); });
     song.bass.forEach(n => { if (n.step === step) DAW.note(patch(), n.midi, t, n.len * clock.stepDur() * 0.92); });
     DAW.at(t, () => { if (clock.running && playhead) { playhead.setAttribute('x', LX + step * CW); playhead.setAttribute('visibility', 'visible'); } });
   }});
