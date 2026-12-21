@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learning to Make Music, Part 1: Beats and Tempo - Telex</title>
+  <meta name="description" content="Music in a DAW is counted in beats, grouped in bars of four. Tap along to a click, then see why a DAW keeps time in beats and works out the seconds only when it plays.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Learning to Make Music, Part 1: Beats and Tempo</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 1 of 4 in <a href="#series-index">Learning to Make Music</a>.</p>
+      <p class="series-nav">Next: <a href="draft66-part2.html">Part 2: Rhythm on a Grid</a></p>
+<p>This series teaches the ideas you need to make music in a DAW, a digital audio workstation such as GarageBand, Soundtrap or Ableton Live. Each part takes one idea and gives you something to play with. You build one short song as you go: the tempo you pick here, the drums from Part 2 and the bassline from Part 3 are saved in this browser, and each later part plays them back.</p>
+<p>Everything makes sound, so turn your volume down a little before you press play.</p>
+
+<h2>1. The beat</h2>
+<p>Almost all the music a DAW makes is counted in <strong>beats</strong>: the steady pulse you tap your foot to. Beats come in groups of four called <strong>bars</strong>. You count them <em>one, two, three, four, one, two, three, four</em>, and beat 1 is where each bar starts.</p>
+<p>Start the beat below. Beat 1 has a higher click and an orange light, so you can hear where each bar begins. Then tap along, with the button or the space bar, and watch where your taps land.</p>
+<figure class="embed">
+  <iframe src="../assets/learn-daw/beat.html" title="A metronome with four beat lights, a tempo slider and a tap button that shows how early or late each tap lands" height="600" loading="lazy"></iframe>
+</figure>
+<p>Your taps are measured against the click as you hear it, not as the computer makes it. Speakers and headphones add a small delay, often 10 to 40 ms, and the figure takes off what the browser reports. Bluetooth headphones add more than the browser knows about, so your taps may all look a little late with them.</p>
+<p>40 ms is about the size of the window in which taps still sound together to most listeners. Hitting it eight times in a row is harder than it sounds, and harder again at a faster tempo, because there's less time between beats to get ready.</p>
+
+<h2>2. Tempo is beats per minute</h2>
+<p>The <strong>tempo</strong> is how many beats fit in a minute, written in BPM. At 60 BPM there's one beat a second. At 120 BPM there are two, so each beat lasts half a second. The rule is 60 ÷ BPM = seconds per beat.</p>
+<p>The figure below plays a drum pattern one bar long and draws that bar against a ruler in seconds. Drag the tempo and watch the bar stretch or squeeze. The pattern doesn't change: the kick is still on beats 1 and 3 and the snare on 2 and 4.</p>
+<figure class="embed">
+  <iframe src="../assets/learn-daw/grid.html" title="One bar of a drum pattern drawn against a ruler in seconds, with a tempo slider that stretches or squeezes the bar while its sixteen steps stay the same" height="440" loading="lazy"></iframe>
+</figure>
+<p>That's how every DAW stores music. Notes and drum hits are placed in beats, not seconds. Change the tempo of a whole song and everything follows, because the DAW only turns beats into seconds as it plays.</p>
+
+<h2>3. Steps: a beat in four</h2>
+<p>The figure split each beat into four <strong>steps</strong>, so a bar has sixteen. Steps are the grid you place drums and notes on in the next two parts. Step 1 is beat 1, step 5 is beat 2, step 9 is beat 3 and step 13 is beat 4. The steps in between are the offbeats.</p>
+<aside class="note"><strong>Musicians:</strong> this is 4/4 time, and a step is a sixteenth note. The series stays in 4/4 throughout.</aside>
+<p>The tempo you leave the first figure on is saved as your song's tempo. Next, in <a href="draft66-part2.html">Part 2</a>, you fill the steps with drums.</p>
+
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><strong>Part 1: Beats and Tempo</strong></li>
+          <li><a href="draft66-part2.html">Part 2: Rhythm on a Grid</a></li>
+          <li><a href="draft66-part3.html">Part 3: Notes, the Piano Roll and MIDI</a></li>
+          <li><a href="draft66-part4.html">Part 4: Shaping a Sound</a></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+  <script>
+    // Let each embed size its own frame.
+    window.addEventListener('message', function (e) {
+      if (!e.data || typeof e.data.height !== 'number') return;
+      document.querySelectorAll('.embed iframe').forEach(function (f) {
+        if (f.contentWindow === e.source) f.style.height = Math.ceil(e.data.height) + 'px';
+      });
+    });
+  </script>
+</body>
+</html>

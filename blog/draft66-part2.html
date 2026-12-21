@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learning to Make Music, Part 2: Rhythm on a Grid - Telex</title>
+  <meta name="description" content="Drums are short sounds placed on the sixteen steps of a bar. Build four on the floor, a backbeat and half-time in a step sequencer, and keep the one you like.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Learning to Make Music, Part 2: Rhythm on a Grid</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 2 of 4 in <a href="#series-index">Learning to Make Music</a>.</p>
+      <p class="series-nav">Previous: <a href="draft66-part1.html">Part 1: Beats and Tempo</a> | Next: <a href="draft66-part3.html">Part 3: Notes, the Piano Roll and MIDI</a></p>
+<p><a href="draft66-part1.html">Part 1</a> split a bar into sixteen steps, four to a beat. A drum part is just a choice of which steps each drum plays on. A grid that shows those choices is called a <strong>step sequencer</strong>, and it was the first way most electronic music was programmed.</p>
+
+<h2>1. Four drums, four jobs</h2>
+<ul>
+  <li><strong>Kick:</strong> the low thump. It marks the strong beats and locks with the bass.</li>
+  <li><strong>Snare</strong> and <strong>clap:</strong> the sharp crack, usually on beats 2 and 4. They answer the kick.</li>
+  <li><strong>Hi-hat:</strong> the short tick. It fills the time between the other hits and keeps the pulse moving.</li>
+</ul>
+<p>Every sound here is made by the browser as it plays, from a simple wave or a burst of noise. Click a drum's name in the figure to hear it alone.</p>
+
+<h2>2. Build a pattern</h2>
+<p>Click squares to switch hits on and off, or start from one of the patterns at the top. The beat numbers above the grid mark steps 1, 5, 9 and 13, and the bands of shading show which steps belong to which beat.</p>
+<figure class="embed">
+  <iframe src="../assets/learn-daw/rhythm.html" title="A step sequencer with kick, snare, hi-hat and clap rows across sixteen steps, starting patterns, a tempo slider and four goals" height="620" loading="lazy"></iframe>
+</figure>
+
+<h2>3. Four patterns worth knowing</h2>
+<p><strong>Four on the floor</strong> puts the kick on every beat. It's the engine of house, disco and most dance music. The hi-hat on the step halfway between beats, the offbeat, gives it the familiar <em>boom-tss, boom-tss</em>.</p>
+<p><strong>Backbeat</strong> puts the snare on beats 2 and 4, with the kick around beats 1 and 3. Most rock, pop and hip-hop is built on it. Moving one kick to a nearby step changes the feel a lot while the backbeat holds it together.</p>
+<p><strong>Half-time</strong> keeps the tempo but moves the snare to beat 3, once a bar. Nothing is slower, yet it feels half as fast, because we hear the snare as the pulse. Switch between Backbeat and Half-time while it plays to hear it.</p>
+<p><strong>Breakbeat</strong> pushes kicks off the beat and adds a late snare at the end of the bar. The hits that land where you don't expect them make it feel restless.</p>
+<aside class="note"><strong>Musicians:</strong> a hi-hat on every other step is an eighth-note pattern; on every step it would be sixteenths.</aside>
+<p>Whatever you leave in the grid is your song's drum part. <a href="draft66-part3.html">Part 3</a> plays it under a bassline.</p>
+
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><a href="draft66-part1.html">Part 1: Beats and Tempo</a></li>
+          <li><strong>Part 2: Rhythm on a Grid</strong></li>
+          <li><a href="draft66-part3.html">Part 3: Notes, the Piano Roll and MIDI</a></li>
+          <li><a href="draft66-part4.html">Part 4: Shaping a Sound</a></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+  <script>
+    // Let each embed size its own frame.
+    window.addEventListener('message', function (e) {
+      if (!e.data || typeof e.data.height !== 'number') return;
+      document.querySelectorAll('.embed iframe').forEach(function (f) {
+        if (f.contentWindow === e.source) f.style.height = Math.ceil(e.data.height) + 'px';
+      });
+    });
+  </script>
+</body>
+</html>

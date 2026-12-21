@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Beat Clock</title>
+<link rel="stylesheet" href="daw.css">
+<style>
+  .tap { font-size: 15px; padding: 10px 26px; border-radius: 8px; border: 1px solid var(--accent);
+    background: var(--code); color: var(--text); min-height: 44px; }
+  .tap:active { background: rgba(88,166,255,.18); }
+  #lights circle { transition: fill .06s; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <svg id="lights" viewBox="0 0 600 96" aria-label="Four beat lights, one per beat of the bar, with a bar counter"></svg>
+  <div class="row">
+    <button class="go" id="play" aria-pressed="false">&#9654; Start the beat</button>
+    <button class="tap" id="tap">Tap</button>
+    <span class="hint">or press Space, on each click</span>
+  </div>
+  <div class="slider">
+    <label for="bpm">Tempo</label>
+    <input id="bpm" type="range" min="60" max="180" step="1" value="100">
+    <output id="bpmOut">100 BPM</output>
+  </div>
+  <div class="readout" id="readout"></div>
+  <svg id="taps" viewBox="0 0 600 92" aria-label="Your last eight taps, placed early or late against the beat"></svg>
+  <fieldset class="goals">
+    <legend>Try this</legend>
+    <div class="goal" id="g1"><span class="mark">○</span><span>Start the beat and count along: one, two, three, four.</span></div>
+    <div class="goal" id="g2"><span class="mark">○</span><span>Tap 4 beats in a row within 60 ms of the click.</span></div>
+    <div class="goal" id="g3"><span class="mark">○</span><span>Tap 8 in a row within 40 ms.</span></div>
+    <div class="goal" id="g4"><span class="mark">○</span><span>Do the same at 140 BPM or faster. The window is the same size, but the beats come quicker.</span></div>
+  </fieldset>
+</div>
+<script src="daw.js"></script>
+<script>
+{
+  const $ = DAW.$, song = DAW.song.load();
+  const lights = $('lights'), tapsSvg = $('taps');
+  const playBtn = $('play'), bpm = $('bpm');
+  let beats = [], streak = 0, lastBeatTapped = -1, bars = 0, history = [];
+
+  // Beat lights
+  const dots = [];
+  for (let i = 0; i < 4; i++) {
+    const x = 120 + i * 120;
+    dots.push(DAW.svg('circle', { cx: x, cy: 40, r: 24, fill: 'var(--code)', stroke: 'var(--border)' }, lights));
+    DAW.svg('text', { x: x, y: 46, 'text-anchor': 'middle', 'font-size': 17, fill: 'var(--muted)' }, lights).textContent = i + 1;
+  }
+  const barLabel = DAW.svg('text', { x: 20, y: 46, 'font-size': 13, fill: 'var(--muted)' }, lights);
+  const caption = DAW.svg('text', { x: 300, y: 90, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)' }, lights);
+  caption.textContent = 'Beat 1 is the loud, high click: the start of each bar';
+  function light(i) {
+    dots.forEach((d, j) => d.setAttribute('fill', j === i ? (i === 0 ? 'var(--orange)' : 'var(--accent)') : 'var(--code)'));
+    if (i === 0) bars++;
+    barLabel.textContent = i < 0 ? '' : 'Bar ' + bars;
+  }
+
+  // The clock: a click on every 4th step, which is every beat
+  const clock = DAW.Clock({ bpm: song.bpm, onStep(step, t) {
+    if (step % 4) return;
+    const b = step / 4;
+    DAW.drum(b === 0 ? 'accent' : 'click', t);
+    beats.push(t); if (beats.length > 12) beats.shift();
+    DAW.at(t, () => { if (clock.running) light(b); });
+  }});
+
+  function readout() {
+    const beat = 60 / clock.bpm;
+    $('bpmOut').textContent = clock.bpm + ' BPM';
+    $('readout').innerHTML =
+      '<p>At <b>' + clock.bpm + ' BPM</b> (beats per minute), one beat lasts <b>' + beat.toFixed(3) + ' s</b>, and a bar of four beats lasts <b>' + (beat * 4).toFixed(3) + ' s</b>.</p>' +
+      '<p>60 ÷ ' + clock.bpm + ' = ' + beat.toFixed(3) + '. Your song keeps this tempo in the next lessons.</p>';
+  }
+  bpm.value = song.bpm; clock.bpm = song.bpm; readout();
+  bpm.addEventListener('input', () => {
+    clock.bpm = +bpm.value; readout();
+    const s = DAW.song.load(); s.bpm = clock.bpm; DAW.song.save(s);
+  });
+
+  playBtn.addEventListener('click', () => {
+    if (clock.running) {
+      clock.stop(); light(-1); bars = 0; barLabel.textContent = '';
+      playBtn.innerHTML = '&#9654; Start the beat'; playBtn.setAttribute('aria-pressed', 'false');
+    } else {
+      beats = []; streak = 0; clock.start();
+      playBtn.innerHTML = '&#9632; Stop'; playBtn.setAttribute('aria-pressed', 'true');
+      DAW.goal($('g1'), true);
+    }
+  });
+
+  // Taps: how far from the nearest beat, after allowing for the speaker delay
+  const W = 600, MID = 300, RANGE = 0.25, SCALE = 250 / RANGE;
+  function drawTaps() {
+    tapsSvg.innerHTML = '';
+    DAW.svg('rect', { x: MID - 0.04 * SCALE, y: 14, width: 0.08 * SCALE, height: 46, fill: 'rgba(63,185,80,.12)' }, tapsSvg);
+    DAW.svg('line', { x1: 50, x2: 550, y1: 37, y2: 37, stroke: 'var(--border)' }, tapsSvg);
+    DAW.svg('line', { x1: MID, x2: MID, y1: 10, y2: 64, stroke: 'var(--green)' }, tapsSvg);
+    [['early', 50, 'start'], ['on the beat', MID, 'middle'], ['late', 550, 'end']].forEach(([s, x, a]) => {
+      DAW.svg('text', { x, y: 82, 'text-anchor': a, 'font-size': 12, fill: 'var(--muted)' }, tapsSvg).textContent = s;
+    });
+    [-0.2, -0.1, 0.1, 0.2].forEach(v => {
+      DAW.svg('text', { x: MID + v * SCALE, y: 10, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }, tapsSvg).textContent = (v > 0 ? '+' : '') + Math.round(v * 1000) + ' ms';
+    });
+    history.forEach((o, i) => {
+      const x = MID + Math.max(-RANGE, Math.min(RANGE, o)) * SCALE;
+      const good = Math.abs(o) <= 0.04;
+      DAW.svg('circle', { cx: x, cy: 37, r: 4 + i * 0.6, fill: good ? 'var(--green)' : 'var(--orange)', opacity: 0.35 + i * 0.08 }, tapsSvg);
+    });
+  }
+  drawTaps();
+
+  function tap() {
+    if (!clock.running || !beats.length) return;
+    const t = DAW.now() - DAW.latency();
+    let best = 0, idx = -1;
+    beats.forEach((b, i) => { if (idx < 0 || Math.abs(t - b) < Math.abs(t - best)) { best = b; idx = i; } });
+    const off = t - best;
+    history.push(off); if (history.length > 8) history.shift();
+    if (best !== lastBeatTapped && Math.abs(off) <= 0.06) streak++; else streak = Math.abs(off) <= 0.06 ? streak : 0;
+    lastBeatTapped = best;
+    const tight = history.length >= 8 && history.every(o => Math.abs(o) <= 0.04);
+    if (streak >= 4) DAW.goal($('g2'), true);
+    if (tight) DAW.goal($('g3'), true);
+    if (tight && clock.bpm >= 140) DAW.goal($('g4'), true);
+    drawTaps();
+  }
+  $('tap').addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); tap(); }
+  });
+
+  DAW.fit();
+}
+</script>
+</body>
+</html>

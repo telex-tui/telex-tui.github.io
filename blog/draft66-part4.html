@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learning to Make Music, Part 4: Shaping a Sound - Telex</title>
+  <meta name="description" content="An oscillator makes a tone full of harmonics, a filter takes the highs away, and an envelope shapes both over time. Turn your bassline into a pluck, a sub or an acid line.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Learning to Make Music, Part 4: Shaping a Sound</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 4 of 4 in <a href="#series-index">Learning to Make Music</a>.</p>
+      <p class="series-nav">Previous: <a href="draft66-part3.html">Part 3: Notes, the Piano Roll and MIDI</a></p>
+<p>The bass in <a href="draft66-part3.html">Part 3</a> was played by a <strong>synthesizer</strong>: a sound built from scratch by the computer. Most synths in a DAW work the same way, in three stages, and once you know the three you can find your way around almost any of them.</p>
+
+<h2>1. Oscillator, filter, envelope</h2>
+<ol>
+  <li>The <strong>oscillator</strong> makes a steady tone at the note's frequency. Its shape decides how many <a href="draft58-part3.html">harmonics</a> it has: a sine has none, a triangle a few quiet ones, a saw and a square a lot.</li>
+  <li>The <strong>filter</strong> takes some of those harmonics away. A low-pass filter lets the frequencies below its <strong>cutoff</strong> through and turns down the ones above. Fewer harmonics sounds darker and softer; more sounds brighter and buzzier. <strong>Resonance</strong> boosts the frequencies right at the cutoff, so the filter starts to whistle.</li>
+  <li>The <strong>envelope</strong> shapes the sound over the length of each note: how fast it rises (<strong>attack</strong>), how fast it falls (<strong>decay</strong>), the level it holds while the note lasts (<strong>sustain</strong>) and how long it fades after the note ends (<strong>release</strong>). Here it also opens the filter at the start of each note, by the <strong>env amount</strong>, and lets it close again.</li>
+</ol>
+<p>Starting from a rich tone and taking things away is called <strong>subtractive synthesis</strong>.</p>
+
+<h2>2. Shape your bass</h2>
+<p>Play your bassline and change the sound while it loops. The picture at the top shows the oscillator's shape when stopped and the real output while playing. The curve under <strong>Filter</strong> is measured from the browser's own filter, so it's exactly what the sound goes through.</p>
+<figure class="embed">
+  <iframe src="../assets/learn-daw/sound.html" title="A synthesizer with an oscillator, a low-pass filter with its measured curve, and an envelope with its shape drawn, playing your bassline, with presets and four goals" height="940" loading="lazy"></iframe>
+</figure>
+
+<h2>3. What the presets do</h2>
+<p><strong>Pluck</strong> is a saw with the filter nearly closed and a short envelope that snaps it open, so each note starts bright and dies away fast. <strong>Sub</strong> is a plain sine with a long sustain: pure low end you feel more than hear, and quiet on small speakers. <strong>Acid</strong> turns the resonance right up, so the filter sweep on each note squelches. <strong>Warm</strong> is a triangle with the filter open and a gentle attack.</p>
+<p>Your sound is saved as your song's bass. Try the same bassline with each preset: the notes are the same, but the song changes character each time.</p>
+
+<h2>4. What comes next</h2>
+<p>These four parts cover time, rhythm, notes and sound. Later parts are planned to cover arrangement (building a song from sections), mixing (levels, panning, EQ and compression), effects (reverb and delay), recording audio, and the signal flow that connects all of them.</p>
+
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><a href="draft66-part1.html">Part 1: Beats and Tempo</a></li>
+          <li><a href="draft66-part2.html">Part 2: Rhythm on a Grid</a></li>
+          <li><a href="draft66-part3.html">Part 3: Notes, the Piano Roll and MIDI</a></li>
+          <li><strong>Part 4: Shaping a Sound</strong></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+  <script>
+    // Let each embed size its own frame.
+    window.addEventListener('message', function (e) {
+      if (!e.data || typeof e.data.height !== 'number') return;
+      document.querySelectorAll('.embed iframe').forEach(function (f) {
+        if (f.contentWindow === e.source) f.style.height = Math.ceil(e.data.height) + 'px';
+      });
+    });
+  </script>
+</body>
+</html>
