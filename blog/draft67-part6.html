@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rust, One Puzzle at a Time, Part 6: Closures - Telex</title>
+  <meta name="description" content="Closures from a puzzle: what they capture, why some can be called only once, what move changes and what it doesn&#x27;t, and how to choose between Fn, FnMut and FnOnce.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Rust, One Puzzle at a Time, Part 6: Closures</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 6 of 8 in <a href="#series-index">Rust, One Puzzle at a Time</a></p>
+      <p class="series-nav">Previous: <a href="draft67-part5.html">Part 5: Five Ways to Convert</a> | Next: <a href="draft67-part7.html">Part 7: Send and Sync</a></p>
+<p>Two closures. Both take ownership of a <code>String</code>, and both are called twice. One of them doesn't compile. Which?</p>
+<pre><code><span class="kw">let</span> name = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>);
+<span class="kw">let</span> measure = <span class="kw">move</span> || name.<span class="fn">len</span>();
+<span class="fn">measure</span>();
+<span class="fn">measure</span>();
+
+<span class="kw">let</span> name = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>);
+<span class="kw">let</span> give = || name;
+<span class="fn">give</span>();
+<span class="fn">give</span>();</code></pre>
+<p>One of them says <code>move</code>, and the other doesn't. Hold on to your answer.</p>
+<p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines. Sizes are for a 64-bit machine.</p>
+<h2>A closure is a struct</h2>
+<p>When you write a closure, the compiler makes a struct for it. The variables it uses from outside are the fields, and the body becomes a method. You can see the fields by asking how big it is:</p>
+<pre><code><span class="kw">let</span> name = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>);
+<span class="kw">let</span> nothing = || <span class="num">1</span>;
+<span class="kw">let</span> borrowed = || name.<span class="fn">len</span>();
+<span class="mac">println!</span>(<span class="str">"{} {}"</span>, <span class="fn">size_of_val</span>(&amp;nothing), <span class="fn">size_of_val</span>(&amp;borrowed));
+
+<span class="kw">let</span> owned = <span class="kw">move</span> || name.<span class="fn">len</span>();
+<span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">size_of_val</span>(&amp;owned));</code></pre>
+<pre><code>0 8
+24</code></pre>
+<p>The first uses nothing from outside, so there's nothing to store. The second holds a <code>&amp;String</code>, 8 bytes. The third holds the <code>String</code> itself, 24 bytes. Everything else about closures follows from this picture, by asking two questions: <strong>how did the variable get in, and what does the body do with it?</strong></p>
+<h2>1. How it gets in: as gently as possible</h2>
+<p>Without <code>move</code>, the closure takes the least it can get away with. If the body only reads a variable, it holds a <code>&amp;</code>. If the body changes it, a <code>&amp;mut</code>. If the body gives it away, the closure has to take the value itself.</p>
+<p>That borrow lasts as long as you keep using the closure:</p>
+<pre><code><span class="kw">let</span> <span class="kw">mut</span> log = <span class="mac">vec!</span>[<span class="str">"start"</span>];
+<span class="kw">let</span> <span class="kw">mut</span> add = || log.<span class="fn">push</span>(<span class="str">"more"</span>);
+<span class="fn">add</span>();
+<span class="mac">println!</span>(<span class="str">"{}"</span>, log.<span class="fn">len</span>());
+<span class="fn">add</span>();</code></pre>
+<pre><code>error[E0502]: cannot borrow `log` as immutable because it is also borrowed as mutable</code></pre>
+<p><code>add</code> has a <code>&amp;mut log</code> inside it, and it's needed again on the last line, so nobody else can look at <code>log</code> in between. Take away the last <code>add()</code> and it compiles.</p>
+<p>Note <code>let mut add</code>, too. Calling it changes what's behind its field, so the closure itself has to be <code>mut</code>.</p>
+<h2>2. What the body does: <code>Fn</code>, <code>FnMut</code>, <code>FnOnce</code></h2>
+<p>Once the variables are in, the body decides how often the closure can be called. There are three traits, and they match the three ways a method can take <code>self</code>:</p>
+<ul>
+<li><code>Fn</code> is <code>&amp;self</code>. The body only looks, so you can call it as often as you like, even from several places at once.</li>
+<li><code>FnMut</code> is <code>&amp;mut self</code>. The body changes something, so you can call it many times, one at a time.</li>
+<li><code>FnOnce</code> is <code>self</code>. The body may use something up, so you can only count on calling it once.</li>
+</ul>
+<p>They nest. Every closure can be called once, so every closure is <code>FnOnce</code>. Those that don't use anything up are also <code>FnMut</code>, and those that don't change anything either are also <code>Fn</code>. You never write which one a closure is. The compiler reads the body and works it out.</p>
+<blockquote><strong>Say it:</strong> does it look, change, or use up?</blockquote>
+<h2>3. What <code>move</code> changes</h2>
+<p><code>move</code> answers the first question, not the second. It says "take everything by value", whatever the body does with it. It has no effect on which traits you get.</p>
+<p>You need it when the closure has to outlive the place it was made. This one is returned, and <code>n</code> is about to go away:</p>
+<pre><code><span class="kw">fn</span> <span class="fn">adder</span>(n: <span class="ty">i32</span>) -&gt; <span class="kw">impl</span> <span class="ty">Fn</span>(<span class="ty">i32</span>) -&gt; <span class="ty">i32</span> {
+    |x| x + n
+}</code></pre>
+<pre><code>error[E0373]: closure may outlive the current function, but it borrows `n`, which is owned by the current function</code></pre>
+<p>Write <code>move |x| x + n</code>, and the closure has its own <code>n</code>. It's still an <code>Fn</code>, because all it does is read it. This is the same error, and the same fix, as <code>thread::spawn</code> in <a href="draft67-part3.html">part 3</a>.</p>
+<blockquote><strong>Say it:</strong> take it with you.</blockquote>
+<h2>4. Asking for one: want as little as you can</h2>
+<p>When your function takes a closure, the bound is a promise about what <strong>you'll</strong> do with it. Asking for <code>Fn</code> limits your callers the most, and asking for <code>FnOnce</code> limits them the least. So ask for the least that you can work with:</p>
+<pre><code><span class="kw">fn</span> <span class="fn">twice</span>&lt;<span class="ty">F</span>: <span class="ty">FnMut</span>()&gt;(<span class="kw">mut</span> f: <span class="ty">F</span>) {
+    <span class="fn">f</span>();
+    <span class="fn">f</span>();
+}
+
+<span class="kw">let</span> <span class="kw">mut</span> n = <span class="num">0</span>;
+<span class="fn">twice</span>(|| n += <span class="num">1</span>);
+<span class="fn">twice</span>(|| <span class="mac">println!</span>(<span class="str">"hi"</span>));
+<span class="mac">println!</span>(<span class="str">"{n}"</span>);</code></pre>
+<pre><code>hi
+hi
+2</code></pre>
+<p>If <code>twice</code> had asked for <code>Fn</code>, the first call would be refused, because that closure changes <code>n</code>. It couldn't have asked for <code>FnOnce</code>, because it calls <code>f</code> twice.</p>
+<p>The standard library does the same. <code>Option::map</code> takes <code>FnOnce</code>, because it calls your closure at most once. <code>Iterator::map</code> takes <code>FnMut</code>, because it calls it once for each item. (<a href="draft59-part2.html">When Does Your Code Run?</a> goes further into that pair.) <code>thread::spawn</code> takes <code>FnOnce</code>, because a thread runs once.</p>
+<blockquote><strong>Say it:</strong> I'll call it once, or many times, or from anywhere.</blockquote>
+<h2>5. Storing them</h2>
+<p>Every closure has its own type, even when two look the same. So two closures that capture something can't share a <code>Vec</code> as they are:</p>
+<pre><code><span class="kw">let</span> n = <span class="num">1</span>;
+<span class="kw">let</span> steps = <span class="mac">vec!</span>[|x| x + n, |x| x * n];</code></pre>
+<pre><code>error[E0308]: mismatched types
+= note: no two closures, even if identical, have the same type</code></pre>
+<p>You'll recognise this from <a href="draft67-part4.html">part 4</a>. Several types in one place is a job for <code>dyn</code>:</p>
+<pre><code><span class="kw">let</span> n = <span class="num">3</span>;
+<span class="kw">let</span> steps: <span class="ty">Vec</span>&lt;<span class="ty">Box</span>&lt;<span class="kw">dyn</span> <span class="ty">Fn</span>(<span class="ty">i32</span>) -&gt; <span class="ty">i32</span>&gt;&gt; = <span class="mac">vec!</span>[
+    <span class="ty">Box</span>::<span class="fn">new</span>(<span class="kw">move</span> |x| x + n),
+    <span class="ty">Box</span>::<span class="fn">new</span>(<span class="kw">move</span> |x| x * n),
+];
+<span class="mac">println!</span>(<span class="str">"{}"</span>, steps.<span class="fn">iter</span>().<span class="fn">fold</span>(<span class="num">1</span>, |x, step| <span class="fn">step</span>(x)));</code></pre>
+<pre><code>12</code></pre>
+<p>If you only have one closure to return, <code>impl Fn</code> does it without the box, as <code>adder</code> did. <a href="rust-patterns-storing-closures.html">Storing Closures</a> covers putting them in structs.</p>
+<h2>Back to the puzzle</h2>
+<p>It's <code>give</code> that fails, the one without <code>move</code>:</p>
+<pre><code><span class="kw">let</span> name = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>);
+<span class="kw">let</span> give = || name;
+<span class="fn">give</span>();
+<span class="fn">give</span>();</code></pre>
+<pre><code>error[E0382]: use of moved value: `give`
+note: closure cannot be invoked more than once because it moves the variable `name` out of its environment</code></pre>
+<p>Both closures own their string. <code>measure</code> was told to, with <code>move</code>. <code>give</code> had to, because its body gives the string away.</p>
+<p>But owning it doesn't matter. What matters is what the body does. <code>measure</code> only reads its string, so it's an <code>Fn</code>, and you can call it all day. <code>give</code> hands its string over the first time, so there's nothing left for a second call. It's <code>FnOnce</code>, and nothing more.</p>
+<h2>Cheat sheet</h2>
+<div class="figure-scroll">
+<table>
+<thead>
+<tr><th>The body</th><th>It captures</th><th>It implements</th><th>You can call it</th></tr>
+</thead>
+<tbody>
+<tr><td><code>|| name.len()</code></td><td><code>&amp;name</code></td><td><code>Fn</code>, <code>FnMut</code>, <code>FnOnce</code></td><td>any time</td></tr>
+<tr><td><code>move || name.len()</code></td><td><code>name</code></td><td><code>Fn</code>, <code>FnMut</code>, <code>FnOnce</code></td><td>any time</td></tr>
+<tr><td><code>|| log.push(1)</code></td><td><code>&amp;mut log</code></td><td><code>FnMut</code>, <code>FnOnce</code></td><td>one call at a time</td></tr>
+<tr><td><code>|| name</code></td><td><code>name</code></td><td><code>FnOnce</code></td><td>once</td></tr>
+</tbody>
+</table>
+</div>
+<p>And the rule of thumb: <code>move</code> is about where the data lives, and the trait is about what the body does with it. If the compiler complains about one, don't try to fix it with the other.</p>
+<h2>What comes next</h2>
+<p><code>thread::spawn</code> asks for <code>FnOnce</code> and <code>'static</code>, and you've now seen both. It asks for one more thing: <code>Send</code>. <a href="draft67-part7.html">Part 7</a> is about that. For more on the three traits, see <a href="rust-patterns-closure-traits.html">Closure Traits</a>.</p>
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><a href="draft67-part1.html">Part 1: Deref and Drop</a></li>
+          <li><a href="draft67-part2.html">Part 2: Changing Things Through &amp;</a></li>
+          <li><a href="draft67-part3.html">Part 3: Lifetimes</a></li>
+          <li><a href="draft67-part4.html">Part 4: Generics or dyn</a></li>
+          <li><a href="draft67-part5.html">Part 5: Five Ways to Convert</a></li>
+          <li><strong>Part 6: Closures</strong></li>
+          <li><a href="draft67-part7.html">Part 7: Send and Sync</a></li>
+          <li><a href="draft67-part8.html">Part 8: Futures and Pin</a></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+</body>
+</html>

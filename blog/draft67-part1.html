@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rust, One Puzzle at a Time, Part 1: Deref and Drop - Telex</title>
+  <meta name="description" content="Deref and Drop, the two traits behind every smart pointer, starting from a puzzle: what * really calls, how &amp;String becomes &amp;str, and when a value is dropped.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Rust, One Puzzle at a Time, Part 1: Deref and Drop</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 1 of 8 in <a href="#series-index">Rust, One Puzzle at a Time</a></p>
+      <p class="series-nav">Previous: none | Next: <a href="draft67-part2.html">Part 2: Changing Things Through &amp;</a></p>
+<p>Every part of this series starts with a short program. Decide what it does before you read on. This one has a small smart pointer in it, called <code>Loud</code>: it holds a value, and it tells you when it's dropped.</p>
+<pre><code><span class="kw">use</span> std::ops::<span class="ty">Deref</span>;
+
+<span class="kw">struct</span> <span class="ty">Loud</span>&lt;<span class="ty">T</span>&gt; {
+    name: &amp;'static <span class="ty">str</span>,
+    value: <span class="ty">T</span>,
+}
+
+<span class="kw">impl</span>&lt;<span class="ty">T</span>&gt; <span class="ty">Deref</span> <span class="kw">for</span> <span class="ty">Loud</span>&lt;<span class="ty">T</span>&gt; {
+    <span class="kw">type</span> <span class="ty">Target</span> = <span class="ty">T</span>;
+    <span class="kw">fn</span> <span class="fn">deref</span>(&amp;<span class="kw">self</span>) -&gt; &amp;<span class="ty">T</span> {
+        &amp;<span class="kw">self</span>.value
+    }
+}
+
+<span class="kw">impl</span>&lt;<span class="ty">T</span>&gt; <span class="ty">Drop</span> <span class="kw">for</span> <span class="ty">Loud</span>&lt;<span class="ty">T</span>&gt; {
+    <span class="kw">fn</span> <span class="fn">drop</span>(&amp;<span class="kw">mut</span> <span class="kw">self</span>) {
+        <span class="mac">println!</span>(<span class="str">"dropping {}"</span>, <span class="kw">self</span>.name);
+    }
+}</code></pre>
+<pre><code><span class="kw">fn</span> <span class="fn">shout</span>(s: &amp;<span class="ty">str</span>) {
+    <span class="mac">println!</span>(<span class="str">"{}"</span>, s.<span class="fn">to_uppercase</span>());
+}
+
+<span class="kw">fn</span> <span class="fn">main</span>() {
+    <span class="kw">let</span> a = <span class="ty">Loud</span> { name: <span class="str">"a"</span>, value: <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>) };
+    <span class="kw">let</span> _ = <span class="ty">Loud</span> { name: <span class="str">"b"</span>, value: <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"bob"</span>) };
+    <span class="kw">let</span> c = <span class="ty">Loud</span> { name: <span class="str">"c"</span>, value: <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"cat"</span>) };
+    <span class="fn">shout</span>(&amp;a);
+    <span class="mac">println!</span>(<span class="str">"{}"</span>, c.<span class="fn">len</span>());
+    <span class="mac">println!</span>(<span class="str">"end"</span>);
+}</code></pre>
+<p>There are two questions in there. <code>shout</code> wants a <code>&amp;str</code> and <code>Loud</code> has no <code>len</code> method, so does it compile at all? And if it does, in what order do the three <code>dropping</code> lines come out?</p>
+<p>Hold on to your answers. We'll come back to them at the end.</p>
+<p>Every example in this series was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines.</p>
+<h2>Two traits</h2>
+<p>A smart pointer is a struct that owns or guards a value and lets you use it as if it were a reference to that value. <code>Box</code>, <code>Rc</code> and <code>MutexGuard</code> are all ordinary structs. Two traits do the work. <code>Deref</code> decides what you reach when you go through the pointer, and <code>Drop</code> decides what happens when it goes away.</p>
+<h2>1. <code>*</code> calls <code>deref</code></h2>
+<pre><code><span class="kw">let</span> n = <span class="ty">Loud</span> { name: <span class="str">"n"</span>, value: <span class="num">5</span> };
+<span class="mac">assert_eq!</span>(*n, <span class="num">5</span>);
+<span class="mac">assert_eq!</span>(*<span class="ty">Deref</span>::<span class="fn">deref</span>(&amp;n), <span class="num">5</span>);</code></pre>
+<p>Those two asserts do the same thing. On a type that implements <code>Deref</code>, the compiler turns <code>*n</code> into <code>*Deref::deref(&amp;n)</code>: call <code>deref</code> to get an ordinary reference, then follow it.</p>
+<p>That's why <code>deref</code> returns <code>&amp;T</code> and not <code>T</code>. If it returned the value itself, looking through the pointer would move the value out of it. So try to take the value anyway, and the compiler stops you:</p>
+<pre><code><span class="kw">let</span> a = <span class="ty">Loud</span> { name: <span class="str">"a"</span>, value: <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>) };
+<span class="kw">let</span> s: <span class="ty">String</span> = *a;</code></pre>
+<pre><code>error[E0507]: cannot move out of dereference of `Loud&lt;String&gt;`</code></pre>
+<p><code>Box</code> is the exception. <code>let s = *boxed;</code> does move the value out, because the compiler has a rule just for <code>Box</code>. No other pointer gets that.</p>
+<blockquote><strong>Say it:</strong> go through the pointer to what it points at.</blockquote>
+<h2>2. <code>&amp;</code> converts when the target type is known</h2>
+<p><code>shout(&amp;a)</code> passes a <code>&amp;Loud&lt;String&gt;</code> where a <code>&amp;str</code> is wanted. The compiler looks for a way across, one <code>deref</code> at a time: <code>&amp;Loud&lt;String&gt;</code> to <code>&amp;String</code>, then <code>&amp;String</code> to <code>&amp;str</code>, because <code>String</code> implements <code>Deref&lt;Target = str&gt;</code>. This is deref coercion.</p>
+<p>It's the same rule that lets you pass <code>&amp;my_string</code> to every function that takes <code>&amp;str</code>. <a href="rust-deref-coercion.html">Deref Coercion</a> goes through the standard library's <code>Deref</code> types one by one.</p>
+<p>The conversion only ever goes from reference to reference, and only when the compiler already knows which type it's aiming for. Part 5 starts with a case where it doesn't.</p>
+<blockquote><strong>Say it:</strong> if a reference to what's inside would fit, use that.</blockquote>
+<h2>3. The dot keeps looking</h2>
+<p><code>c.len()</code> isn't a coercion, because there's no parameter type to aim for. It's the dot. When you call a method, the compiler looks for it on <code>Loud&lt;String&gt;</code>, doesn't find it, goes through <code>Deref</code>, and looks again on <code>String</code>, which has <code>len</code>. It stops at the first type that has the method.</p>
+<p>"First" matters. If the pointer itself has a method with that name, the pointer wins:</p>
+<pre><code><span class="kw">use</span> std::rc::<span class="ty">Rc</span>;
+
+<span class="kw">let</span> a = <span class="ty">Rc</span>::<span class="fn">new</span>(<span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>));
+<span class="kw">let</span> b = a.<span class="fn">clone</span>();
+<span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="ty">Rc</span>::<span class="fn">strong_count</span>(&amp;a));
+
+<span class="kw">let</span> s: <span class="ty">String</span> = (*a).<span class="fn">clone</span>();
+<span class="mac">println!</span>(<span class="str">"{} {s} {b}"</span>, <span class="ty">Rc</span>::<span class="fn">strong_count</span>(&amp;a));</code></pre>
+<pre><code>2
+2 ada ada</code></pre>
+<p><code>a.clone()</code> cloned the <code>Rc</code>, so there are two owners of one string. <code>(*a).clone()</code> went through the pointer first, so it copied the string, and the count stayed at 2. This is why people write <code>Rc::clone(&amp;a)</code>: it says which one they meant. It's also why <code>strong_count</code> is called as <code>Rc::strong_count(&amp;a)</code>. It isn't a method, so it can never hide one of yours.</p>
+<blockquote><strong>Say it:</strong> does this type have it? If not, does what it points at?</blockquote>
+<h2>4. Writing needs <code>DerefMut</code></h2>
+<p><code>Loud</code> gives out <code>&amp;T</code>, so you can read through it but not write:</p>
+<pre><code><span class="kw">let</span> <span class="kw">mut</span> n = <span class="ty">Loud</span> { name: <span class="str">"n"</span>, value: <span class="num">5</span> };
+*n += <span class="num">1</span>;</code></pre>
+<pre><code>error[E0594]: cannot assign to data in dereference of `Loud&lt;i32&gt;`
+= help: trait `DerefMut` is required to modify through a dereference</code></pre>
+<p>A second trait, <code>DerefMut</code>, hands out <code>&amp;mut T</code>. <code>Box</code> has it. <code>Rc</code> doesn't, and that isn't an oversight: an <code>Rc</code> may have other owners, and none of them expects the value to change. <a href="draft67-part2.html">Part 2</a> is about what you do instead.</p>
+<h2>5. <code>Drop</code> runs when the owner is done</h2>
+<p><code>drop</code> runs when a variable goes out of scope, and variables in the same scope are dropped <strong>in reverse order</strong>. The last one made goes first, because it might be borrowing from the ones before it.</p>
+<p>You can't call it yourself:</p>
+<pre><code><span class="kw">let</span> a = <span class="ty">Loud</span> { name: <span class="str">"a"</span>, value: <span class="num">1</span> };
+a.<span class="fn">drop</span>();</code></pre>
+<pre><code>error[E0040]: explicit use of destructor method</code></pre>
+<p>If that were allowed, <code>drop</code> would run a second time at the end of the scope. To drop something early, give it away. The <code>drop</code> function in the prelude takes ownership of its argument and does nothing with it, so the value goes out of scope right there:</p>
+<pre><code><span class="kw">let</span> a = <span class="ty">Loud</span> { name: <span class="str">"a"</span>, value: <span class="num">1</span> };
+<span class="fn">drop</span>(a);
+<span class="mac">println!</span>(<span class="str">"end"</span>);</code></pre>
+<pre><code>dropping a
+end</code></pre>
+<p>And then there's <code>let _ =</code>. A plain <code>_</code> isn't a variable. It binds nothing, so a new value assigned to it has no owner, and it's dropped at the end of that very line. <code>_b</code>, with a letter after the underscore, is a real variable, and lives to the end of the scope.</p>
+<blockquote><strong>Say it:</strong> when nobody owns it any more, clean it up.</blockquote>
+<h2>6. Both at once: guards</h2>
+<p>Put the two traits together and you get a guard. <code>Mutex::lock</code> returns a <code>MutexGuard</code>. <code>Deref</code> and <code>DerefMut</code> let you use it as the data, and <code>Drop</code> unlocks the mutex:</p>
+<pre><code><span class="kw">use</span> std::sync::<span class="ty">Mutex</span>;
+
+<span class="kw">let</span> m = <span class="ty">Mutex</span>::<span class="fn">new</span>(<span class="mac">vec!</span>[<span class="num">1</span>, <span class="num">2</span>]);
+{
+    <span class="kw">let</span> <span class="kw">mut</span> guard = m.<span class="fn">lock</span>().<span class="fn">unwrap</span>();
+    guard.<span class="fn">push</span>(<span class="num">3</span>);
+    <span class="mac">println!</span>(<span class="str">"locked: {}"</span>, m.<span class="fn">try_lock</span>().<span class="fn">is_err</span>());
+}
+<span class="mac">println!</span>(<span class="str">"locked: {}"</span>, m.<span class="fn">try_lock</span>().<span class="fn">is_err</span>());</code></pre>
+<pre><code>locked: true
+locked: false</code></pre>
+<p>There's no <code>unlock</code> call to forget. It also makes <code>let _ = m.lock();</code> a real bug: the guard is dropped on that line, and the code below it runs with no lock at all. Rust knows this one, and refuses to compile it by default. <a href="rust-patterns-drop-raii.html">Drop and RAII</a> has more guards, including how to write your own.</p>
+<h2>Back to the puzzle</h2>
+<p>It compiles, and prints:</p>
+<pre><code><span class="kw">let</span> _ = <span class="ty">Loud</span> { name: <span class="str">"b"</span>, value: <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"bob"</span>) };</code></pre>
+<pre><code>dropping b
+ADA
+3
+end
+dropping c
+dropping a</code></pre>
+<p><code>b</code> goes first, before anything else happens, because <code>_</code> never owned it. <code>shout(&amp;a)</code> works by coercion, two steps from <code>&amp;Loud&lt;String&gt;</code> to <code>&amp;str</code>. <code>c.len()</code> works because the dot looked through <code>Loud</code>. Then the scope ends, and <code>c</code> and <code>a</code> are dropped in reverse order.</p>
+<h2>Cheat sheet</h2>
+<div class="figure-scroll">
+<table>
+<thead>
+<tr><th>You write</th><th>What happens</th><th>You say</th></tr>
+</thead>
+<tbody>
+<tr><td><code>*p</code></td><td><code>*Deref::deref(&amp;p)</code></td><td>go through the pointer</td></tr>
+<tr><td><code>f(&amp;p)</code></td><td><code>deref</code> until the type fits</td><td>use what's inside, if it fits</td></tr>
+<tr><td><code>p.method()</code></td><td>the pointer's own methods first, then what it points at</td><td>who has this?</td></tr>
+<tr><td><code>*p = x</code></td><td>needs <code>DerefMut</code></td><td>write through the pointer</td></tr>
+<tr><td><code>drop(p)</code></td><td>cleaned up now</td><td>I'm done with this</td></tr>
+<tr><td><code>let _ = new()</code></td><td>cleaned up on this line</td><td>I never wanted it</td></tr>
+</tbody>
+</table>
+</div>
+<p>And the rule of thumb: implement <code>Deref</code> only when your type really is a pointer to something, and implement <code>Drop</code> when forgetting the cleanup would be a bug.</p>
+<h2>What comes next</h2>
+<p><code>Rc</code> has no <code>DerefMut</code>, yet <code>Rc::clone(&amp;a)</code> changes the count inside it, through a plain <code>&amp;</code>. <a href="draft67-part2.html">Part 2</a> is about how that's allowed, and builds a small <code>Rc</code> to show it. To choose between the pointers the standard library already has, see <a href="rust-smart-pointer-patterns-part1.html">Rust's Smart Pointer Patterns</a>.</p>
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><strong>Part 1: Deref and Drop</strong></li>
+          <li><a href="draft67-part2.html">Part 2: Changing Things Through &amp;</a></li>
+          <li><a href="draft67-part3.html">Part 3: Lifetimes</a></li>
+          <li><a href="draft67-part4.html">Part 4: Generics or dyn</a></li>
+          <li><a href="draft67-part5.html">Part 5: Five Ways to Convert</a></li>
+          <li><a href="draft67-part6.html">Part 6: Closures</a></li>
+          <li><a href="draft67-part7.html">Part 7: Send and Sync</a></li>
+          <li><a href="draft67-part8.html">Part 8: Futures and Pin</a></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+</body>
+</html>

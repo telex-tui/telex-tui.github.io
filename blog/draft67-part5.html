@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rust, One Puzzle at a Time, Part 5: Five Ways to Convert - Telex</title>
+  <meta name="description" content="Deref coercion, AsRef, Into, Borrow and Cow, sorted out by one question: what does the function need from its argument? Starting from a call that ought to work.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Rust, One Puzzle at a Time, Part 5: Five Ways to Convert</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 5 of 8 in <a href="#series-index">Rust, One Puzzle at a Time</a></p>
+      <p class="series-nav">Previous: <a href="draft67-part4.html">Part 4: Generics or dyn</a> | Next: <a href="draft67-part6.html">Part 6: Closures</a></p>
+<p>Two functions that do the same thing, called the same way. One of these calls doesn't compile. Which one, and why?</p>
+<pre><code><span class="kw">trait</span> <span class="ty">Count</span> {
+    <span class="kw">fn</span> <span class="fn">count</span>(&amp;<span class="kw">self</span>) -&gt; <span class="ty">usize</span>;
+}
+
+<span class="kw">impl</span> <span class="ty">Count</span> <span class="kw">for</span> <span class="ty">str</span> {
+    <span class="kw">fn</span> <span class="fn">count</span>(&amp;<span class="kw">self</span>) -&gt; <span class="ty">usize</span> { <span class="kw">self</span>.<span class="fn">len</span>() }
+}
+
+<span class="kw">fn</span> <span class="fn">plain</span>(s: &amp;<span class="ty">str</span>) -&gt; <span class="ty">usize</span> {
+    s.<span class="fn">count</span>()
+}
+
+<span class="kw">fn</span> <span class="fn">generic</span>&lt;<span class="ty">T</span>: <span class="ty">Count</span> + ?<span class="ty">Sized</span>&gt;(s: &amp;<span class="ty">T</span>) -&gt; <span class="ty">usize</span> {
+    s.<span class="fn">count</span>()
+}</code></pre>
+<pre><code><span class="kw">let</span> name = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>);
+<span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">plain</span>(&amp;name));
+<span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">generic</span>(&amp;name));</code></pre>
+<p>(<code>?Sized</code> lets <code>T</code> be <code>str</code>, which has no fixed size. It isn't the catch.) Hold on to your answer.</p>
+<p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines.</p>
+<h2>The question</h2>
+<p>Rust has a lot of ways to turn one type into another, and their names don't help much. It's easier from the other side. When you write a function, ask: <strong>what do I need from this argument?</strong> To look at it, to keep it, to use it as a key, or to change it only sometimes? Each answer has its own tool.</p>
+<h2>1. Just looking: <code>&amp;str</code></h2>
+<p>If you want to read some text, take <code>&amp;str</code>. Your caller can pass a literal, or a <code>&amp;String</code>, or a <code>&amp;Box&lt;String&gt;</code>, because of the deref coercion in <a href="draft67-part1.html">part 1</a>. You don't need a trait at all. The same goes for <code>&amp;[T]</code> rather than <code>&amp;Vec&lt;T&gt;</code>.</p>
+<p>This is the right answer more often than any of the others, so try it first.</p>
+<blockquote><strong>Say it:</strong> let me see it.</blockquote>
+<h2>2. Looking at many kinds of thing: <code>AsRef</code></h2>
+<p><code>AsRef&lt;str&gt;</code> means "you can get a <code>&amp;str</code> out of this, cheaply". Take it when you'd like to accept things that coercion can't reach:</p>
+<pre><code><span class="kw">fn</span> <span class="fn">total_len</span>&lt;<span class="ty">S</span>: <span class="ty">AsRef</span>&lt;<span class="ty">str</span>&gt;&gt;(items: &amp;[<span class="ty">S</span>]) -&gt; <span class="ty">usize</span> {
+    items.<span class="fn">iter</span>().<span class="fn">map</span>(|s| s.<span class="fn">as_ref</span>().<span class="fn">len</span>()).<span class="fn">sum</span>()
+}
+
+<span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">total_len</span>(&amp;[<span class="str">"ada"</span>, <span class="str">"bob"</span>]));
+<span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">total_len</span>(&amp;[<span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>), <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"bob"</span>)]));</code></pre>
+<pre><code>6
+6</code></pre>
+<p>A <code>&amp;[String]</code> can't turn into a <code>&amp;[&amp;str]</code>, because the items are laid out differently in memory. So a function taking <code>&amp;[&amp;str]</code> would refuse the second call. With <code>AsRef</code>, each item is converted as you get to it.</p>
+<p>The standard library does this for file names. <code>File::open</code> takes <code>AsRef&lt;Path&gt;</code>, which is why you can hand it a <code>&amp;str</code>, a <code>String</code> or a <code>PathBuf</code>.</p>
+<blockquote><strong>Say it:</strong> anything I can see as one of these.</blockquote>
+<h2>3. Keeping it: <code>Into</code></h2>
+<p>If your function is going to store a <code>String</code>, taking <code>&amp;str</code> hides a cost. A caller who already has a <code>String</code> lends it to you, and you copy it. Take <code>impl Into&lt;String&gt;</code>, and they can give it to you instead:</p>
+<pre><code><span class="kw">struct</span> <span class="ty">User</span> {
+    name: <span class="ty">String</span>,
+}
+
+<span class="kw">impl</span> <span class="ty">User</span> {
+    <span class="kw">fn</span> <span class="fn">new</span>(name: <span class="kw">impl</span> <span class="ty">Into</span>&lt;<span class="ty">String</span>&gt;) -&gt; <span class="ty">Self</span> {
+        <span class="ty">User</span> { name: name.<span class="fn">into</span>() }
+    }
+}
+
+<span class="kw">let</span> owned = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>);
+<span class="kw">let</span> before = owned.<span class="fn">as_ptr</span>();
+<span class="kw">let</span> a = <span class="ty">User</span>::<span class="fn">new</span>(owned);
+<span class="kw">let</span> b = <span class="ty">User</span>::<span class="fn">new</span>(<span class="str">"bob"</span>);
+<span class="mac">println!</span>(<span class="str">"{} {}"</span>, a.name.<span class="fn">as_ptr</span>() == before, b.name);</code></pre>
+<pre><code>true bob</code></pre>
+<p>The <code>true</code> says that the string inside <code>a</code> is at the same address as before. It was moved, not copied. <code>"bob"</code> had to be copied, because a literal doesn't own anything.</p>
+<p>You use <code>Into</code> in your signatures, but you implement <code>From</code> on your types. Write <code>impl From&lt;A&gt; for B</code>, and <code>a.into()</code> comes free. It's also what <code>?</code> uses to convert errors.</p>
+<blockquote><strong>Say it:</strong> give me one of these, or something that can become one.</blockquote>
+<h2>4. Using it as a key: <code>Borrow</code></h2>
+<p>This is a line you've probably written without thinking about it:</p>
+<pre><code><span class="kw">use</span> std::collections::<span class="ty">HashMap</span>;
+
+<span class="kw">let</span> <span class="kw">mut</span> ages: <span class="ty">HashMap</span>&lt;<span class="ty">String</span>, <span class="ty">u32</span>&gt; = <span class="ty">HashMap</span>::<span class="fn">new</span>();
+ages.<span class="fn">insert</span>(<span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>), <span class="num">36</span>);
+<span class="mac">println!</span>(<span class="str">"{:?}"</span>, ages.<span class="fn">get</span>(<span class="str">"ada"</span>));</code></pre>
+<pre><code>Some(36)</code></pre>
+<p>The keys are <code>String</code>s, and <code>get</code> was handed a <code>&amp;str</code>. Nothing was allocated to make that work. <code>get</code> accepts any <code>&amp;Q</code> where <code>String: Borrow&lt;Q&gt;</code>, and <code>String</code> implements <code>Borrow&lt;str&gt;</code>.</p>
+<p>So why isn't that <code>AsRef&lt;str&gt;</code>? <code>Borrow</code> has the same shape, and makes one extra promise: <strong>the borrowed form hashes, compares and orders exactly like the original</strong>. A map depends on that. If <code>"ada"</code> hashed differently from <code>String::from("ada")</code>, the map would look in the wrong place.</p>
+<p>And that does happen. You can view a <code>String</code> as bytes, but the bytes don't hash the same:</p>
+<pre><code><span class="kw">use</span> std::hash::{<span class="ty">DefaultHasher</span>, <span class="ty">Hash</span>, <span class="ty">Hasher</span>};
+
+<span class="kw">fn</span> <span class="fn">hash</span>&lt;<span class="ty">T</span>: <span class="ty">Hash</span> + ?<span class="ty">Sized</span>&gt;(t: &amp;<span class="ty">T</span>) -&gt; <span class="ty">u64</span> {
+    <span class="kw">let</span> <span class="kw">mut</span> h = <span class="ty">DefaultHasher</span>::<span class="fn">new</span>();
+    t.<span class="fn">hash</span>(&amp;<span class="kw">mut</span> h);
+    h.<span class="fn">finish</span>()
+}
+
+<span class="kw">let</span> s = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>);
+<span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">hash</span>(&amp;s) == <span class="fn">hash</span>(s.<span class="fn">as_str</span>()));
+<span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">hash</span>(&amp;s) == <span class="fn">hash</span>(s.<span class="fn">as_bytes</span>()));</code></pre>
+<pre><code>true
+false</code></pre>
+<p>So <code>String</code> implements <code>AsRef&lt;[u8]&gt;</code>, but not <code>Borrow&lt;[u8]&gt;</code>. You'll rarely write <code>Borrow</code> yourself, unless you're building something like a map.</p>
+<blockquote><strong>Say it:</strong> the same key, just borrowed.</blockquote>
+<h2>5. Changing it only sometimes: <code>Cow</code></h2>
+<p>This function swaps spaces for underscores. Most names don't have any spaces, so most of the time a new <code>String</code> would be a waste:</p>
+<pre><code><span class="kw">use</span> std::borrow::<span class="ty">Cow</span>;
+
+<span class="kw">fn</span> <span class="fn">tidy</span>(s: &amp;<span class="ty">str</span>) -&gt; <span class="ty">Cow</span>&lt;'_, <span class="ty">str</span>&gt; {
+    <span class="kw">if</span> s.<span class="fn">contains</span>(<span class="str">' '</span>) {
+        <span class="ty">Cow</span>::<span class="ty">Owned</span>(s.<span class="fn">replace</span>(<span class="str">' '</span>, <span class="str">"_"</span>))
+    } <span class="kw">else</span> {
+        <span class="ty">Cow</span>::<span class="ty">Borrowed</span>(s)
+    }
+}
+
+<span class="kw">for</span> s <span class="kw">in</span> [<span class="str">"ada"</span>, <span class="str">"ada lovelace"</span>] {
+    <span class="kw">let</span> t = <span class="fn">tidy</span>(s);
+    <span class="mac">println!</span>(<span class="str">"{t} {}"</span>, <span class="mac">matches!</span>(t, <span class="ty">Cow</span>::<span class="ty">Borrowed</span>(_)));
+}</code></pre>
+<pre><code>ada true
+ada_lovelace false</code></pre>
+<p>A <code>Cow</code> is an enum: either a borrowed <code>&amp;str</code> or an owned <code>String</code>. It implements <code>Deref</code>, so the caller can use it as a <code>&amp;str</code> without caring which. If they need a <code>String</code>, <code>into_owned</code> gives them one, and copies only if it has to. <a href="rust-patterns-cow.html">Cow</a> has more.</p>
+<blockquote><strong>Say it:</strong> yours if it was fine already, or a new one if I had to change it.</blockquote>
+<h2>Back to the puzzle</h2>
+<p><code>plain(&amp;name)</code> compiles. <code>generic(&amp;name)</code> doesn't:</p>
+<pre><code><span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">generic</span>(&amp;name));</code></pre>
+<pre><code>error[E0277]: the trait bound `String: Count` is not satisfied</code></pre>
+<p><code>plain</code> says it wants a <code>&amp;str</code>. The compiler has a <code>&amp;String</code>, sees where it needs to get to, and goes through <code>Deref</code>.</p>
+<p><code>generic</code> says it wants a <code>&amp;T</code>, for any <code>T</code>. There's nowhere to get to. <code>&amp;String</code> already fits, with <code>T = String</code>, so that's what the compiler picks. Only then does it check the bound, and <code>String</code> doesn't implement <code>Count</code>. It doesn't go back and try <code>str</code>.</p>
+<p>So <strong>coercion needs a target, and a generic parameter isn't one.</strong> You can do the step yourself, with <code>generic(name.as_str())</code> or <code>generic(&amp;*name)</code>. Or implement <code>Count</code> for <code>String</code> as well.</p>
+<h2>Cheat sheet</h2>
+<div class="figure-scroll">
+<table>
+<thead>
+<tr><th>What you need</th><th>Take</th><th>Example</th></tr>
+</thead>
+<tbody>
+<tr><td>to read it</td><td><code>&amp;str</code>, <code>&amp;[T]</code>, <code>&amp;Path</code></td><td>most functions</td></tr>
+<tr><td>to read many kinds of thing</td><td><code>impl AsRef&lt;str&gt;</code></td><td><code>File::open</code></td></tr>
+<tr><td>to keep it</td><td><code>impl Into&lt;String&gt;</code>, or just <code>String</code></td><td>constructors</td></tr>
+<tr><td>to look it up</td><td><code>&amp;Q</code> where <code>K: Borrow&lt;Q&gt;</code></td><td><code>HashMap::get</code></td></tr>
+<tr><td>to return it, changed or not</td><td><code>Cow&lt;'_, str&gt;</code></td><td><code>String::from_utf8_lossy</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>And the rule of thumb: take the plainest type that does the job. Reach for a trait when a real caller has something the plain type can't accept.</p>
+<h2>What comes next</h2>
+<p>The generics so far have stood for data. They can stand for code as well. <a href="draft67-part6.html">Part 6</a> is about closures, and why some can be called twice and some can't. For a closer comparison of this part's traits, see <a href="rust-borrowing-traits.html">AsRef, Borrow, and ToOwned</a>.</p>
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><a href="draft67-part1.html">Part 1: Deref and Drop</a></li>
+          <li><a href="draft67-part2.html">Part 2: Changing Things Through &amp;</a></li>
+          <li><a href="draft67-part3.html">Part 3: Lifetimes</a></li>
+          <li><a href="draft67-part4.html">Part 4: Generics or dyn</a></li>
+          <li><strong>Part 5: Five Ways to Convert</strong></li>
+          <li><a href="draft67-part6.html">Part 6: Closures</a></li>
+          <li><a href="draft67-part7.html">Part 7: Send and Sync</a></li>
+          <li><a href="draft67-part8.html">Part 8: Futures and Pin</a></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+</body>
+</html>

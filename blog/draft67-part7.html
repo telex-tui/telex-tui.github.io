@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rust, One Puzzle at a Time, Part 7: Send and Sync - Telex</title>
+  <meta name="description" content="Send and Sync from a puzzle: what each one promises, how the compiler works them out from a type&#x27;s fields, why Rc stays on one thread, and what Arc does and doesn&#x27;t fix.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Rust, One Puzzle at a Time, Part 7: Send and Sync</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 7 of 8 in <a href="#series-index">Rust, One Puzzle at a Time</a></p>
+      <p class="series-nav">Previous: <a href="draft67-part6.html">Part 6: Closures</a> | Next: <a href="draft67-part8.html">Part 8: Futures and Pin</a></p>
+<p><code>Rc</code> can't go to another thread, so this program uses <code>Arc</code>, the one that can. Does it compile?</p>
+<pre><code><span class="kw">use</span> std::cell::<span class="ty">RefCell</span>;
+<span class="kw">use</span> std::sync::<span class="ty">Arc</span>;
+<span class="kw">use</span> std::thread;
+
+<span class="kw">let</span> total = <span class="ty">Arc</span>::<span class="fn">new</span>(<span class="ty">RefCell</span>::<span class="fn">new</span>(<span class="num">0</span>));
+<span class="kw">let</span> mine = <span class="ty">Arc</span>::<span class="fn">clone</span>(&amp;total);
+<span class="kw">let</span> t = thread::<span class="fn">spawn</span>(<span class="kw">move</span> || {
+    *mine.<span class="fn">borrow_mut</span>() += <span class="num">1</span>;
+});
+t.<span class="fn">join</span>().<span class="fn">unwrap</span>();
+<span class="mac">println!</span>(<span class="str">"{}"</span>, total.<span class="fn">borrow</span>());</code></pre>
+<p>Only one thread ever touches the number at a time, because <code>join</code> waits for the other one to finish. Hold on to your answer.</p>
+<p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines.</p>
+<h2>Two questions about a type</h2>
+<p>Rust has no list of types that are safe to use with threads. It has two traits, and each one answers a question about a type:</p>
+<ul>
+<li><code>Send</code>: can I <strong>give</strong> this to another thread?</li>
+<li><code>Sync</code>: can several threads <strong>share</strong> this, each with a <code>&amp;</code> to it?</li>
+</ul>
+<p>They have no methods. They're only labels, and the second is defined by the first: <code>T</code> is <code>Sync</code> exactly when <code>&amp;T</code> is <code>Send</code>. If you can give away a reference to it, then two threads can look at it at once.</p>
+<p>A small function lets you ask the compiler about any type. It does nothing. The bound is the question:</p>
+<pre><code><span class="kw">fn</span> <span class="fn">is_send</span>&lt;<span class="ty">T</span>: <span class="ty">Send</span>&gt;() {}
+<span class="kw">fn</span> <span class="fn">is_sync</span>&lt;<span class="ty">T</span>: <span class="ty">Sync</span>&gt;() {}</code></pre>
+<pre><code><span class="kw">use</span> std::cell::<span class="ty">Cell</span>;
+
+<span class="fn">is_send</span>::&lt;<span class="ty">String</span>&gt;();
+<span class="fn">is_sync</span>::&lt;<span class="ty">String</span>&gt;();
+<span class="fn">is_send</span>::&lt;<span class="ty">Cell</span>&lt;<span class="ty">i32</span>&gt;&gt;();</code></pre>
+<p>That compiles, so all three answers are yes. <code>Cell</code> is the interesting one. You can give it away, but you can't share it:</p>
+<pre><code><span class="kw">use</span> std::cell::<span class="ty">Cell</span>;
+
+<span class="fn">is_sync</span>::&lt;<span class="ty">Cell</span>&lt;<span class="ty">i32</span>&gt;&gt;();</code></pre>
+<pre><code>error[E0277]: `Cell&lt;i32&gt;` cannot be shared between threads safely</code></pre>
+<p>A <code>Cell</code> changes through a shared reference, with nothing to stop two threads doing it at once. If only one thread has it, that's fine, whichever thread it is.</p>
+<blockquote><strong>Say it:</strong> can I give it away? Can we both look at it?</blockquote>
+<h2>1. Nobody writes these down</h2>
+<p>You won't find <code>impl Send for User</code> in ordinary code. The compiler works it out from the fields. If every field is <code>Send</code>, so is the struct, and the same goes for <code>Sync</code>. One field that isn't, and the whole struct isn't.</p>
+<p>Here's the <code>Shared</code> pointer from <a href="draft67-part2.html">part 2</a>, our small <code>Rc</code>. We never said a word about threads:</p>
+<pre><code><span class="kw">use</span> std::cell::<span class="ty">Cell</span>;
+<span class="kw">use</span> std::ptr::<span class="ty">NonNull</span>;
+
+<span class="kw">struct</span> <span class="ty">Inner</span>&lt;<span class="ty">T</span>&gt; {
+    count: <span class="ty">Cell</span>&lt;<span class="ty">usize</span>&gt;,
+    value: <span class="ty">T</span>,
+}
+
+<span class="kw">struct</span> <span class="ty">Shared</span>&lt;<span class="ty">T</span>&gt; {
+    ptr: <span class="ty">NonNull</span>&lt;<span class="ty">Inner</span>&lt;<span class="ty">T</span>&gt;&gt;,
+}
+
+<span class="fn">is_send</span>::&lt;<span class="ty">Shared</span>&lt;<span class="ty">i32</span>&gt;&gt;();</code></pre>
+<pre><code>error[E0277]: `NonNull&lt;Inner&lt;i32&gt;&gt;` cannot be sent between threads safely
+note: required because it appears within the type `Shared&lt;i32&gt;`</code></pre>
+<p>Raw pointers, and <code>NonNull</code> with them, are neither <code>Send</code> nor <code>Sync</code>, because the compiler can't tell what's being done with them. So a type built on one is kept on its own thread until somebody says otherwise. Here, that's lucky.</p>
+<h2>2. Why <code>Rc</code> stays home</h2>
+<p>It's lucky because <code>Shared</code> really would break. <code>clone</code> does this:</p>
+<pre><code>count.<span class="fn">set</span>(count.<span class="fn">get</span>() + <span class="num">1</span>);</code></pre>
+<p>That's a read and then a write. If two threads clone at the same moment, both can read 1, and both write 2. There are three owners now, and the count says two. Later, the value is freed while somebody is still using it.</p>
+<p><code>Rc</code> has the same count and the same problem, so it isn't <code>Send</code>. <code>Arc</code> is the same design with an atomic count, where adding one is a single step that can't be split. That costs a little more on every clone, which is why Rust has both.</p>
+<h2>3. What <code>Arc</code> doesn't fix</h2>
+<p><code>Arc</code> protects <strong>its count</strong>. It does nothing for the value inside. Several threads with an <code>Arc&lt;T&gt;</code> all have a <code>&amp;T</code>, so <code>T</code> had better be fine with that. You can read it in the rule: <code>Arc&lt;T&gt;</code> is <code>Send</code> only if <code>T</code> is both <code>Send</code> and <code>Sync</code>.</p>
+<p>So to change something shared, you need a type that's <code>Sync</code> and changes through <code>&amp;</code>. That's what <code>Mutex</code> is for:</p>
+<pre><code><span class="kw">use</span> std::sync::{<span class="ty">Arc</span>, <span class="ty">Mutex</span>};
+<span class="kw">use</span> std::thread;
+
+<span class="kw">let</span> total = <span class="ty">Arc</span>::<span class="fn">new</span>(<span class="ty">Mutex</span>::<span class="fn">new</span>(<span class="num">0</span>));
+<span class="kw">let</span> <span class="kw">mut</span> threads = <span class="mac">vec!</span>[];
+<span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..<span class="num">4</span> {
+    <span class="kw">let</span> total = <span class="ty">Arc</span>::<span class="fn">clone</span>(&amp;total);
+    threads.<span class="fn">push</span>(thread::<span class="fn">spawn</span>(<span class="kw">move</span> || {
+        <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..<span class="num">1000</span> {
+            *total.<span class="fn">lock</span>().<span class="fn">unwrap</span>() += <span class="num">1</span>;
+        }
+    }));
+}
+<span class="kw">for</span> t <span class="kw">in</span> threads {
+    t.<span class="fn">join</span>().<span class="fn">unwrap</span>();
+}
+<span class="mac">println!</span>(<span class="str">"{}"</span>, total.<span class="fn">lock</span>().<span class="fn">unwrap</span>());</code></pre>
+<pre><code>4000</code></pre>
+<p><code>Mutex</code> asks only that <code>T</code> is <code>Send</code>, and gives you <code>Sync</code> in return. That makes sense if you think about what a lock does. Only one thread has the value at a time, so it's never really shared. It's handed around.</p>
+<blockquote><strong>Say it:</strong> <code>Arc</code> shares it. <code>Mutex</code> takes turns.</blockquote>
+<h2>4. When you don't need <code>Arc</code></h2>
+<p><code>thread::spawn</code> needs <code>'static</code>, because the thread might outlive the function. If you know it won't, say so with a scope, and plain borrows work:</p>
+<pre><code><span class="kw">use</span> std::sync::<span class="ty">Mutex</span>;
+<span class="kw">use</span> std::thread;
+
+<span class="kw">let</span> total = <span class="ty">Mutex</span>::<span class="fn">new</span>(<span class="num">0</span>);
+thread::<span class="fn">scope</span>(|s| {
+    <span class="kw">for</span> _ <span class="kw">in</span> <span class="num">0</span>..<span class="num">4</span> {
+        s.<span class="fn">spawn</span>(|| *total.<span class="fn">lock</span>().<span class="fn">unwrap</span>() += <span class="num">1</span>);
+    }
+});
+<span class="mac">println!</span>(<span class="str">"{}"</span>, total.<span class="fn">into_inner</span>().<span class="fn">unwrap</span>());</code></pre>
+<pre><code>4</code></pre>
+<p>Every thread started in the scope is finished by the end of it, so <code>total</code> is sure to be there. There's no <code>Arc</code>, no clone, and no <code>move</code>. The <code>Mutex</code> stays, because the threads are still sharing.</p>
+<h2>5. Saying it yourself</h2>
+<p>If you write a type around a raw pointer, and you've made sure it's safe, you can tell the compiler:</p>
+<pre><code><span class="kw">struct</span> <span class="ty">Handle</span>(*<span class="kw">mut</span> <span class="ty">u8</span>);
+
+<span class="cm">// SAFETY: Handle is the only owner of what it points to.</span>
+<span class="kw">unsafe</span> <span class="kw">impl</span> <span class="ty">Send</span> <span class="kw">for</span> <span class="ty">Handle</span> {}</code></pre>
+<p>It's <code>unsafe</code> because the compiler will believe you. If you find yourself writing it only to make an error go away, the error was probably right.</p>
+<h2>Back to the puzzle</h2>
+<p>It doesn't compile:</p>
+<pre><code><span class="kw">let</span> t = thread::<span class="fn">spawn</span>(<span class="kw">move</span> || {
+    *mine.<span class="fn">borrow_mut</span>() += <span class="num">1</span>;
+});</code></pre>
+<pre><code>error[E0277]: `RefCell&lt;i32&gt;` cannot be shared between threads safely
+= note: required for `Arc&lt;RefCell&lt;i32&gt;&gt;` to implement `Send`</code></pre>
+<p>Read the two lines together. You're trying to send an <code>Arc</code>. An <code>Arc</code> can be sent if what's inside can be shared. What's inside is a <code>RefCell</code>, and it can't be: it counts its borrows with a plain number, just as <code>Rc</code> counts its owners.</p>
+<p>You could argue that this program is fine, since <code>join</code> keeps the two threads apart. It is, but that's a fact about how the program runs, and the compiler checks types. Swap <code>RefCell</code> for <code>Mutex</code>, and <code>borrow_mut()</code> for <code>lock().unwrap()</code>, and it compiles.</p>
+<h2>Cheat sheet</h2>
+<div class="figure-scroll">
+<table>
+<thead>
+<tr><th>Type</th><th><code>Send</code>: give it away?</th><th><code>Sync</code>: share it?</th><th>Why</th></tr>
+</thead>
+<tbody>
+<tr><td><code>String</code>, <code>Vec&lt;i32&gt;</code></td><td>yes</td><td>yes</td><td>nothing changes through <code>&amp;</code></td></tr>
+<tr><td><code>Cell&lt;i32&gt;</code>, <code>RefCell&lt;i32&gt;</code></td><td>yes</td><td>no</td><td>changes through <code>&amp;</code>, unprotected</td></tr>
+<tr><td><code>Rc&lt;i32&gt;</code></td><td>no</td><td>no</td><td>its count is shared, unprotected</td></tr>
+<tr><td><code>Arc&lt;i32&gt;</code></td><td>yes</td><td>yes</td><td>its count is atomic</td></tr>
+<tr><td><code>Mutex&lt;i32&gt;</code></td><td>yes</td><td>yes</td><td>one at a time</td></tr>
+<tr><td><code>MutexGuard&lt;'_, i32&gt;</code></td><td>no</td><td>yes</td><td>some systems need the same thread to unlock</td></tr>
+</tbody>
+</table>
+</div>
+<p>And the rule of thumb: when you see "cannot be sent between threads", look for the innermost type the error names. That's the one to change.</p>
+<h2>What comes next</h2>
+<p>That last row, the guard that can't be sent, causes trouble in async code, where a task can move to another thread halfway through a function. <a href="draft67-part8.html">Part 8</a>, the last one, looks at what a future is, and why it sometimes has to stay put. For more on <code>Arc</code> and <code>Mutex</code> together, see <a href="rust-patterns-arc-mutex.html">Arc and Mutex</a>.</p>
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><a href="draft67-part1.html">Part 1: Deref and Drop</a></li>
+          <li><a href="draft67-part2.html">Part 2: Changing Things Through &amp;</a></li>
+          <li><a href="draft67-part3.html">Part 3: Lifetimes</a></li>
+          <li><a href="draft67-part4.html">Part 4: Generics or dyn</a></li>
+          <li><a href="draft67-part5.html">Part 5: Five Ways to Convert</a></li>
+          <li><a href="draft67-part6.html">Part 6: Closures</a></li>
+          <li><strong>Part 7: Send and Sync</strong></li>
+          <li><a href="draft67-part8.html">Part 8: Futures and Pin</a></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+</body>
+</html>
