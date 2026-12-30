@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rust, One Puzzle at a Time, Part 4: Generics or dyn - Telex</title>
+  <meta name="description" content="Generics, impl Trait and dyn Trait from a puzzle: who picks the type, when it&#x27;s settled, what each one costs, and why some traits can&#x27;t be used as dyn.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Rust, One Puzzle at a Time, Part 4: Generics or dyn</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 4 of 8 in <a href="#series-index">Rust, One Puzzle at a Time</a></p>
+      <p class="series-nav">Previous: <a href="draft67-part3.html">Part 3: Lifetimes</a> | Next: <a href="draft67-part5.html">Part 5: Five Ways to Convert</a></p>
+<p>Two shapes, and a function that returns one or the other. Does it compile?</p>
+<pre><code><span class="kw">trait</span> <span class="ty">Shape</span> {
+    <span class="kw">fn</span> <span class="fn">area</span>(&amp;<span class="kw">self</span>) -&gt; <span class="ty">f64</span>;
+}
+
+<span class="kw">struct</span> <span class="ty">Square</span>(<span class="ty">f64</span>);
+<span class="kw">struct</span> <span class="ty">Rect</span>(<span class="ty">f64</span>, <span class="ty">f64</span>);
+
+<span class="kw">impl</span> <span class="ty">Shape</span> <span class="kw">for</span> <span class="ty">Square</span> {
+    <span class="kw">fn</span> <span class="fn">area</span>(&amp;<span class="kw">self</span>) -&gt; <span class="ty">f64</span> { <span class="kw">self</span>.<span class="num">0</span> * <span class="kw">self</span>.<span class="num">0</span> }
+}
+
+<span class="kw">impl</span> <span class="ty">Shape</span> <span class="kw">for</span> <span class="ty">Rect</span> {
+    <span class="kw">fn</span> <span class="fn">area</span>(&amp;<span class="kw">self</span>) -&gt; <span class="ty">f64</span> { <span class="kw">self</span>.<span class="num">0</span> * <span class="kw">self</span>.<span class="num">1</span> }
+}</code></pre>
+<pre><code><span class="kw">fn</span> <span class="fn">pick</span>(wide: <span class="ty">bool</span>) -&gt; <span class="kw">impl</span> <span class="ty">Shape</span> {
+    <span class="kw">if</span> wide { <span class="ty">Rect</span>(<span class="num">3.0</span>, <span class="num">2.0</span>) } <span class="kw">else</span> { <span class="ty">Square</span>(<span class="num">2.0</span>) }
+}</code></pre>
+<p>Both types implement <code>Shape</code>, and the function promises to return something that implements <code>Shape</code>. Hold on to your answer.</p>
+<p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines. Sizes are for a 64-bit machine.</p>
+<h2>The question</h2>
+<p>There are three ways to say "some type that implements <code>Shape</code>": <code>T: Shape</code>, <code>impl Shape</code> and <code>dyn Shape</code>. They look alike, and they differ in one thing: <strong>who knows the real type, and when?</strong></p>
+<h2>1. Generics: one copy for each type</h2>
+<pre><code><span class="kw">fn</span> <span class="fn">double</span>&lt;<span class="ty">T</span>: <span class="ty">Shape</span>&gt;(s: &amp;<span class="ty">T</span>) -&gt; <span class="ty">f64</span> {
+    s.<span class="fn">area</span>() * <span class="num">2.0</span>
+}</code></pre>
+<pre><code><span class="mac">println!</span>(<span class="str">"{} {}"</span>, <span class="fn">double</span>(&amp;<span class="ty">Square</span>(<span class="num">2.0</span>)), <span class="fn">double</span>(&amp;<span class="ty">Rect</span>(<span class="num">3.0</span>, <span class="num">2.0</span>)));</code></pre>
+<pre><code>8 12</code></pre>
+<p>The caller picks <code>T</code>, and the compiler knows what it is at every call. So it makes a separate copy of <code>double</code> for each type you use: one that calls <code>Square</code>'s <code>area</code> directly, and one that calls <code>Rect</code>'s. This is called monomorphization. The calls are as fast as if you'd written each copy by hand, and the price is more code to compile, and a bigger program.</p>
+<p>As a parameter, <code>s: &amp;impl Shape</code> means nearly the same thing. The caller still picks. The only thing you lose is the name <code>T</code>, so nobody can write <code>double::&lt;Square&gt;</code>.</p>
+<blockquote><strong>Say it:</strong> you pick the type, and I'll build a version for it.</blockquote>
+<h2>2. <code>impl Trait</code> as a return type: one type, name withheld</h2>
+<p>Move <code>impl Shape</code> to the other side of the arrow and the roles swap. Now <strong>the function</strong> picks the type, and the caller only knows that it's a <code>Shape</code>:</p>
+<pre><code><span class="kw">fn</span> <span class="fn">unit</span>() -&gt; <span class="kw">impl</span> <span class="ty">Shape</span> {
+    <span class="ty">Square</span>(<span class="num">1.0</span>)
+}
+
+<span class="kw">let</span> u = <span class="fn">unit</span>();
+<span class="mac">println!</span>(<span class="str">"{} {}"</span>, u.<span class="fn">area</span>(), <span class="fn">size_of_val</span>(&amp;u));</code></pre>
+<pre><code>1 8</code></pre>
+<p>It's 8 bytes, one <code>f64</code>. That's a bare <code>Square</code>, with no pointer and nothing added. The compiler knows exactly what it is. It just won't let the caller rely on it. That's handy for types with long names, and for closures, which have no name you could write.</p>
+<p>But it's still <strong>one</strong> type, settled when the program is compiled.</p>
+<blockquote><strong>Say it:</strong> it's one particular type, and I'm not saying which.</blockquote>
+<h2>3. <code>dyn Trait</code>: found out as it runs</h2>
+<p>Sometimes nobody can know the type in advance. A list of mixed shapes is the usual case:</p>
+<pre><code><span class="kw">let</span> shapes: <span class="ty">Vec</span>&lt;<span class="ty">Box</span>&lt;<span class="kw">dyn</span> <span class="ty">Shape</span>&gt;&gt; = <span class="mac">vec!</span>[
+    <span class="ty">Box</span>::<span class="fn">new</span>(<span class="ty">Square</span>(<span class="num">2.0</span>)),
+    <span class="ty">Box</span>::<span class="fn">new</span>(<span class="ty">Rect</span>(<span class="num">3.0</span>, <span class="num">2.0</span>)),
+];
+<span class="kw">let</span> total: <span class="ty">f64</span> = shapes.<span class="fn">iter</span>().<span class="fn">map</span>(|s| s.<span class="fn">area</span>()).<span class="fn">sum</span>();
+<span class="mac">println!</span>(<span class="str">"{total}"</span>);
+<span class="mac">println!</span>(<span class="str">"{} {}"</span>, <span class="fn">size_of</span>::&lt;<span class="ty">Box</span>&lt;<span class="ty">Square</span>&gt;&gt;(), <span class="fn">size_of</span>::&lt;<span class="ty">Box</span>&lt;<span class="kw">dyn</span> <span class="ty">Shape</span>&gt;&gt;());</code></pre>
+<pre><code>10
+8 16</code></pre>
+<p>A <code>Vec</code> needs all its items to be the same size, and a <code>Square</code> and a <code>Rect</code> aren't. Every <code>Box&lt;dyn Shape&gt;</code> is, whatever's inside it. And look at that size: 16 bytes, twice as big as a normal box. The second half points at a table of functions for the real type, the vtable. When you call <code>s.area()</code>, the program looks <code>area</code> up in that table and calls what it finds.</p>
+<p>So the lookup happens as the program runs, and one piece of code handles every shape. <a href="draft54.html">What dyn Redacts</a> draws all of this in memory.</p>
+<blockquote><strong>Say it:</strong> I'll find out which one it is when I get there.</blockquote>
+<h2>4. Behind a pointer, always</h2>
+<p><code>dyn Shape</code> on its own has no fixed size, so you can't put one in a variable or pass it by value:</p>
+<pre><code><span class="kw">fn</span> <span class="fn">total</span>(s: <span class="kw">dyn</span> <span class="ty">Shape</span>) -&gt; <span class="ty">f64</span> {
+    s.<span class="fn">area</span>()
+}</code></pre>
+<pre><code>error[E0277]: the size for values of type `(dyn Shape + 'static)` cannot be known at compilation time</code></pre>
+<p>It has to sit behind something that does have a size: <code>&amp;dyn Shape</code> if you're only looking, <code>Box&lt;dyn Shape&gt;</code> if you own it, <code>Rc</code> or <code>Arc</code> if you share it. You don't always need a <code>Box</code>. If a function only wants to call a method, <code>&amp;dyn Shape</code> does the job without putting anything on the heap.</p>
+<h2>5. Not every trait can be <code>dyn</code></h2>
+<p>Suppose shapes could make copies of themselves:</p>
+<pre><code><span class="kw">trait</span> <span class="ty">Shape</span> {
+    <span class="kw">fn</span> <span class="fn">area</span>(&amp;<span class="kw">self</span>) -&gt; <span class="ty">f64</span>;
+    <span class="kw">fn</span> <span class="fn">duplicate</span>(&amp;<span class="kw">self</span>) -&gt; <span class="ty">Self</span>;
+}
+
+<span class="kw">fn</span> <span class="fn">show</span>(s: &amp;<span class="kw">dyn</span> <span class="ty">Shape</span>) {}</code></pre>
+<pre><code>error[E0038]: the trait `Shape` is not dyn compatible
+...because method `duplicate` references the `Self` type in its return type</code></pre>
+<p><code>duplicate</code> returns <code>Self</code>, the real type. Through a <code>dyn Shape</code>, the caller has no idea what that is, or how much room to leave for it. A method with a type parameter of its own has a similar problem: there'd be no end to the versions the table would need.</p>
+<p>If you want the method anyway, mark it <code>where Self: Sized</code>. That takes it out of the table, so <code>dyn Shape</code> works again, and you can still call <code>duplicate</code> when you know the real type:</p>
+<pre><code><span class="kw">trait</span> <span class="ty">Shape</span> {
+    <span class="kw">fn</span> <span class="fn">area</span>(&amp;<span class="kw">self</span>) -&gt; <span class="ty">f64</span>;
+    <span class="kw">fn</span> <span class="fn">duplicate</span>(&amp;<span class="kw">self</span>) -&gt; <span class="ty">Self</span> <span class="kw">where</span> <span class="ty">Self</span>: <span class="ty">Sized</span>;
+}
+
+<span class="kw">fn</span> <span class="fn">show</span>(s: &amp;<span class="kw">dyn</span> <span class="ty">Shape</span>) {
+    <span class="mac">println!</span>(<span class="str">"{}"</span>, s.<span class="fn">area</span>());
+}</code></pre>
+<p>You'll also see dyn compatible called <strong>object safe</strong>, which is its older name.</p>
+<h2>Back to the puzzle</h2>
+<p>It doesn't compile:</p>
+<pre><code><span class="kw">if</span> wide { <span class="ty">Rect</span>(<span class="num">3.0</span>, <span class="num">2.0</span>) } <span class="kw">else</span> { <span class="ty">Square</span>(<span class="num">2.0</span>) }</code></pre>
+<pre><code>error[E0308]: `if` and `else` have incompatible types
+expected `Rect`, found `Square`</code></pre>
+<p><code>impl Shape</code> as a return type means one type, and here there are two. Which one you get depends on <code>wide</code>, and that isn't known until the program runs. So it's a job for <code>dyn</code>:</p>
+<pre><code><span class="kw">fn</span> <span class="fn">pick</span>(wide: <span class="ty">bool</span>) -&gt; <span class="ty">Box</span>&lt;<span class="kw">dyn</span> <span class="ty">Shape</span>&gt; {
+    <span class="kw">if</span> wide { <span class="ty">Box</span>::<span class="fn">new</span>(<span class="ty">Rect</span>(<span class="num">3.0</span>, <span class="num">2.0</span>)) } <span class="kw">else</span> { <span class="ty">Box</span>::<span class="fn">new</span>(<span class="ty">Square</span>(<span class="num">2.0</span>)) }
+}
+
+<span class="mac">println!</span>(<span class="str">"{} {}"</span>, <span class="fn">pick</span>(<span class="kw">true</span>).<span class="fn">area</span>(), <span class="fn">pick</span>(<span class="kw">false</span>).<span class="fn">area</span>());</code></pre>
+<pre><code>6 4</code></pre>
+<p>There's another way out. If you know every shape there will ever be, put them in an <code>enum</code>, and return that. There's no box and no table, and <code>match</code> tells you when you've missed one. <a href="rust-patterns-enum-dispatch.html">Enum Dispatch</a> compares the two.</p>
+<h2>Cheat sheet</h2>
+<div class="figure-scroll">
+<table>
+<thead>
+<tr><th>You write</th><th>Who picks the type</th><th>When</th><th>What it costs</th></tr>
+</thead>
+<tbody>
+<tr><td><code>fn f&lt;T: Shape&gt;(s: T)</code></td><td>the caller</td><td>compiling</td><td>a copy of <code>f</code> per type</td></tr>
+<tr><td><code>fn f(s: impl Shape)</code></td><td>the caller</td><td>compiling</td><td>a copy of <code>f</code> per type</td></tr>
+<tr><td><code>fn f() -&gt; impl Shape</code></td><td>the function</td><td>compiling</td><td>nothing, but only one type</td></tr>
+<tr><td><code>Box&lt;dyn Shape&gt;</code></td><td>whoever made the value</td><td>running</td><td>a wider pointer and a lookup</td></tr>
+<tr><td><code>enum AnyShape</code></td><td>whoever made the value</td><td>running</td><td>a fixed list, sized for the biggest</td></tr>
+</tbody>
+</table>
+</div>
+<p>And the rule of thumb: start with generics. Move to <code>dyn</code> when you need to mix types in one place, or when the choice isn't made until the program runs.</p>
+<h2>What comes next</h2>
+<p>Generics and coercion don't always get along. <a href="draft67-part5.html">Part 5</a> starts with a call that works for a plain function and fails for a generic one, and then sorts out the traits you use instead.</p>
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><a href="draft67-part1.html">Part 1: Deref and Drop</a></li>
+          <li><a href="draft67-part2.html">Part 2: Changing Things Through &amp;</a></li>
+          <li><a href="draft67-part3.html">Part 3: Lifetimes</a></li>
+          <li><strong>Part 4: Generics or dyn</strong></li>
+          <li><a href="draft67-part5.html">Part 5: Five Ways to Convert</a></li>
+          <li><a href="draft67-part6.html">Part 6: Closures</a></li>
+          <li><a href="draft67-part7.html">Part 7: Send and Sync</a></li>
+          <li><a href="draft67-part8.html">Part 8: Futures and Pin</a></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rust, One Puzzle at a Time, Part 3: Lifetimes - Telex</title>
+  <meta name="description" content="Lifetimes from a puzzle: what &#x27;a promises and what it doesn&#x27;t, the rules that let you leave it out, a struct that borrows, and what &#x27;static really asks for.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Rust, One Puzzle at a Time, Part 3: Lifetimes</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 3 of 8 in <a href="#series-index">Rust, One Puzzle at a Time</a></p>
+      <p class="series-nav">Previous: <a href="draft67-part2.html">Part 2: Changing Things Through &amp;</a> | Next: <a href="draft67-part4.html">Part 4: Generics or dyn</a></p>
+<p>This function returns the longer of two strings. Does the program below it compile?</p>
+<pre><code><span class="kw">fn</span> <span class="fn">longest</span>&lt;'a&gt;(a: &amp;'a <span class="ty">str</span>, b: &amp;'a <span class="ty">str</span>) -&gt; &amp;'a <span class="ty">str</span> {
+    <span class="kw">if</span> a.<span class="fn">len</span>() &gt;= b.<span class="fn">len</span>() { a } <span class="kw">else</span> { b }
+}</code></pre>
+<pre><code><span class="kw">let</span> a = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"a long string"</span>);
+<span class="kw">let</span> best;
+{
+    <span class="kw">let</span> b = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"short"</span>);
+    best = <span class="fn">longest</span>(&amp;a, &amp;b);
+}
+<span class="mac">println!</span>(<span class="str">"{best}"</span>);</code></pre>
+<p><code>a</code> is clearly the longer one, and <code>a</code> is still alive on the last line. Hold on to your answer.</p>
+<p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines.</p>
+<h2>A lifetime is a promise in a signature</h2>
+<p>A reference must not outlive the thing it points to. Inside one function, the compiler can see everything and work that out by itself. Across a function call it can't, because it checks each function on its own and reads only the <strong>signature</strong> of the ones you call.</p>
+<p>So the signature has to say where a returned reference might come from. That's all <code>'a</code> is for. It doesn't make anything live longer. It describes a connection between what goes in and what comes out.</p>
+<h2>1. Reading <code>'a</code> out loud</h2>
+<p><code>fn longest&lt;'a&gt;(a: &amp;'a str, b: &amp;'a str) -&gt; &amp;'a str</code> says: there's some stretch of code, call it <code>'a</code>, where both inputs are good, and the result is good for that stretch too.</p>
+<p>Leave the names out and the compiler asks for them:</p>
+<pre><code><span class="kw">fn</span> <span class="fn">longest</span>(a: &amp;<span class="ty">str</span>, b: &amp;<span class="ty">str</span>) -&gt; &amp;<span class="ty">str</span> {
+    <span class="kw">if</span> a.<span class="fn">len</span>() &gt;= b.<span class="fn">len</span>() { a } <span class="kw">else</span> { b }
+}</code></pre>
+<pre><code>error[E0106]: missing lifetime specifier
+= help: this function's return type contains a borrowed value, but the signature does not say whether it is borrowed from `a` or `b`</code></pre>
+<p>That help line is the whole subject in one sentence. The compiler isn't asking how long something lives. It's asking <strong>which input</strong> the result came from.</p>
+<blockquote><strong>Say it:</strong> the result borrows from these.</blockquote>
+<h2>2. Only promise what's true</h2>
+<p>If the result only ever comes from one input, say so. This function never returns <code>b</code>, so <code>b</code> doesn't get an <code>'a</code>:</p>
+<pre><code><span class="kw">fn</span> <span class="fn">first_word_if_long</span>&lt;'a&gt;(a: &amp;'a <span class="ty">str</span>, limit: &amp;<span class="ty">str</span>) -&gt; &amp;'a <span class="ty">str</span> {
+    <span class="kw">if</span> a.<span class="fn">len</span>() &gt; limit.<span class="fn">len</span>() { a.<span class="fn">split</span>(<span class="str">' '</span>).<span class="fn">next</span>().<span class="fn">unwrap_or</span>(a) } <span class="kw">else</span> { a }
+}
+
+<span class="kw">let</span> a = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"a long string"</span>);
+<span class="kw">let</span> word;
+{
+    <span class="kw">let</span> limit = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"short"</span>);
+    word = <span class="fn">first_word_if_long</span>(&amp;a, &amp;limit);
+}
+<span class="mac">println!</span>(<span class="str">"{word}"</span>);</code></pre>
+<pre><code>a</code></pre>
+<p>It's the puzzle's shape exactly, with the second string gone before the result is used, and this one's fine. The signature says the result has nothing to do with <code>limit</code>, and the compiler holds the function body to it. Try to return <code>limit</code> and the function itself won't compile.</p>
+<h2>3. When you can leave it out</h2>
+<p>You've written plenty of functions that return references with no <code>'a</code> in sight. The compiler fills it in when the answer is obvious:</p>
+<ul>
+<li>If there's one input lifetime, the result borrows from that one.</li>
+<li>If one of the inputs is <code>&amp;self</code> or <code>&amp;mut self</code>, the result borrows from <code>self</code>.</li>
+<li>Otherwise, you have to say.</li>
+</ul>
+<p>So <code>fn first(s: &amp;str) -&gt; &amp;str</code> needs nothing, and <code>longest</code> has two inputs and no <code>self</code>, so it does. This is called elision. It's only a shorthand for the common cases. The compiler never looks at the body to guess.</p>
+<h2>4. A struct that borrows</h2>
+<p>A struct that holds a reference has to say so in its type. This one hands out words from a string:</p>
+<pre><code><span class="kw">struct</span> <span class="ty">Words</span>&lt;'a&gt; {
+    rest: &amp;'a <span class="ty">str</span>,
+}
+
+<span class="kw">impl</span>&lt;'a&gt; <span class="ty">Words</span>&lt;'a&gt; {
+    <span class="kw">fn</span> <span class="fn">next_word</span>(&amp;<span class="kw">mut</span> <span class="kw">self</span>) -&gt; <span class="ty">Option</span>&lt;&amp;<span class="ty">str</span>&gt; {
+        <span class="kw">let</span> trimmed = <span class="kw">self</span>.rest.<span class="fn">trim_start</span>();
+        <span class="kw">if</span> trimmed.<span class="fn">is_empty</span>() {
+            <span class="kw">return</span> <span class="ty">None</span>;
+        }
+        <span class="kw">let</span> end = trimmed.<span class="fn">find</span>(<span class="str">' '</span>).<span class="fn">unwrap_or</span>(trimmed.<span class="fn">len</span>());
+        <span class="kw">let</span> (word, rest) = trimmed.<span class="fn">split_at</span>(end);
+        <span class="kw">self</span>.rest = rest;
+        <span class="ty">Some</span>(word)
+    }
+}</code></pre>
+<p><code>Words&lt;'a&gt;</code> reads as "a <code>Words</code> that borrows from something, and can't outlive it". It compiles. Then you try to hold two words at once:</p>
+<pre><code><span class="kw">let</span> <span class="kw">mut</span> words = <span class="ty">Words</span> { rest: <span class="str">"hello big world"</span> };
+<span class="kw">let</span> one = words.<span class="fn">next_word</span>();
+<span class="kw">let</span> two = words.<span class="fn">next_word</span>();
+<span class="mac">println!</span>(<span class="str">"{one:?} {two:?}"</span>);</code></pre>
+<pre><code>error[E0499]: cannot borrow `words` as mutable more than once at a time</code></pre>
+<p>Nothing is wrong with the body. It's the signature. We left out the lifetime, so the second rule applied, and the result borrows from <code>&amp;mut self</code>. As far as the caller can tell, <code>one</code> is keeping <code>words</code> borrowed.</p>
+<p>But the word doesn't come from the <code>Words</code>. It comes from the string that <code>Words</code> is reading, and that's <code>'a</code>. Say so, and it works:</p>
+<pre><code><span class="kw">fn</span> <span class="fn">next_word</span>(&amp;<span class="kw">mut</span> <span class="kw">self</span>) -&gt; <span class="ty">Option</span>&lt;&amp;'a <span class="ty">str</span>&gt; {
+    <span class="cm">// same body</span>
+}</code></pre>
+<pre><code>Some("hello") Some("big")</code></pre>
+<p>It's worth remembering, because the version without <code>'a</code> compiles, and the error turns up later, in somebody else's code. If a struct borrows its data and a method gives some of it back, the result usually wants the struct's lifetime, not <code>self</code>'s.</p>
+<blockquote><strong>Say it:</strong> borrowed from what I'm reading, not from me.</blockquote>
+<h2>5. <code>'static</code> asks for less than it sounds</h2>
+<p>A <code>&amp;'static str</code> is a reference that's good for the whole program, like a string literal. But you'll meet <code>'static</code> more often as a bound, <code>T: 'static</code>, and that means something else: <strong>this type doesn't borrow anything that could go away</strong>. A <code>String</code> passes, because it owns its contents. It can still be dropped whenever you like.</p>
+<pre><code><span class="kw">fn</span> <span class="fn">keep</span>&lt;<span class="ty">T</span>: 'static&gt;(_value: <span class="ty">T</span>) {
+    <span class="mac">println!</span>(<span class="str">"kept"</span>);
+}
+
+<span class="fn">keep</span>(<span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>));
+<span class="fn">keep</span>(<span class="num">5</span>);
+<span class="fn">keep</span>(<span class="str">"a literal"</span>);</code></pre>
+<pre><code>kept
+kept
+kept</code></pre>
+<p>Pass <code>&amp;s</code>, where <code>s</code> is a local <code>String</code>, and it's refused. <code>thread::spawn</code> has this bound, because the new thread might outlive the function that started it:</p>
+<pre><code><span class="kw">let</span> name = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>);
+<span class="kw">let</span> t = std::thread::<span class="fn">spawn</span>(|| <span class="mac">println!</span>(<span class="str">"{name}"</span>));
+t.<span class="fn">join</span>().<span class="fn">unwrap</span>();</code></pre>
+<pre><code>error[E0373]: closure may outlive the current function, but it borrows `name`, which is owned by the current function
+help: to force the closure to take ownership of `name` (and any other referenced variables), use the `move` keyword</code></pre>
+<p>The fix isn't to make <code>name</code> live forever. It's to stop borrowing it, and <code>move</code> does that. <a href="draft67-part6.html">Part 6</a> looks at <code>move</code> properly.</p>
+<blockquote><strong>Say it:</strong> it doesn't lean on anything that might disappear.</blockquote>
+<h2>Back to the puzzle</h2>
+<p>It doesn't compile:</p>
+<pre><code>best = <span class="fn">longest</span>(&amp;a, &amp;b);</code></pre>
+<pre><code>error[E0597]: `b` does not live long enough</code></pre>
+<p>You know the answer is <code>a</code>, because you can see both strings. The compiler reads only the signature, and the signature says the result might borrow from either one. So the result is good only while both are, and <code>b</code> is gone by the time <code>best</code> is printed.</p>
+<p>The compiler isn't being slow here. It's holding you to the signature, and that has a benefit: you can rewrite the body of <code>longest</code> however you like, and no caller will break.</p>
+<h2>Cheat sheet</h2>
+<div class="figure-scroll">
+<table>
+<thead>
+<tr><th>You write</th><th>It means</th></tr>
+</thead>
+<tbody>
+<tr><td><code>fn f(s: &amp;str) -&gt; &amp;str</code></td><td>the result borrows from <code>s</code></td></tr>
+<tr><td><code>fn f(&amp;self, s: &amp;str) -&gt; &amp;str</code></td><td>the result borrows from <code>self</code>, not <code>s</code></td></tr>
+<tr><td><code>fn f&lt;'a&gt;(a: &amp;'a str, b: &amp;'a str) -&gt; &amp;'a str</code></td><td>the result may borrow from either</td></tr>
+<tr><td><code>fn f&lt;'a&gt;(a: &amp;'a str, b: &amp;str) -&gt; &amp;'a str</code></td><td>the result borrows from <code>a</code> only</td></tr>
+<tr><td><code>struct Words&lt;'a&gt;</code></td><td>this holds a borrow, and can't outlive it</td></tr>
+<tr><td><code>T: 'static</code></td><td>this holds no borrow that could end</td></tr>
+</tbody>
+</table>
+</div>
+<p>And the rule of thumb: when a lifetime error makes no sense, stop reading the body. Read the signature, and ask which input it says the result came from.</p>
+<h2>What comes next</h2>
+<p>So far every function has known exactly which types it's dealing with. <a href="draft67-part4.html">Part 4</a> looks at two ways to write code for types you don't know yet. For more on lifetimes in structs and functions, see <a href="rust-patterns-lifetime-annotations.html">Lifetime Annotations</a>.</p>
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><a href="draft67-part1.html">Part 1: Deref and Drop</a></li>
+          <li><a href="draft67-part2.html">Part 2: Changing Things Through &amp;</a></li>
+          <li><strong>Part 3: Lifetimes</strong></li>
+          <li><a href="draft67-part4.html">Part 4: Generics or dyn</a></li>
+          <li><a href="draft67-part5.html">Part 5: Five Ways to Convert</a></li>
+          <li><a href="draft67-part6.html">Part 6: Closures</a></li>
+          <li><a href="draft67-part7.html">Part 7: Send and Sync</a></li>
+          <li><a href="draft67-part8.html">Part 8: Futures and Pin</a></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+</body>
+</html>

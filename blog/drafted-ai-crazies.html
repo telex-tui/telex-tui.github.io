@@ -36,6 +36,67 @@
       This is a test bed for works in progress. Everything below is an unfinished, AI-assisted draft: it may be wrong, incomplete, badly formatted, or gone tomorrow. Please don&rsquo;t rely on it, quote it, or share links to it. The finished writing is on the <a href="/blog/">Blog</a>.
     </div>
 
+    <h2 class="draft-section">Rust, One Puzzle at a Time</h2>
+    <p class="draft-series-label">8 parts — how Rust's ownership tools work, from smart pointers to futures; each part opens with a short program to puzzle out</p>
+    <ul class="post-list">
+      <li class="post-item">
+        <a href="draft67-part1.html">
+          <h2>Part 1: Deref and Drop</h2>
+          <div class="post-meta">December 2026 &middot; <code>draft67-part1.html</code></div>
+          <p class="post-excerpt">What * really calls, how &amp;String becomes &amp;str, why the dot finds methods that aren't there, and which of three values is dropped first. Starts with a small pointer that announces its own end.</p>
+        </a>
+      </li>
+      <li class="post-item">
+        <a href="draft67-part2.html">
+          <h2>Part 2: Changing Things Through &amp;</h2>
+          <div class="post-meta">December 2026 &middot; <code>draft67-part2.html</code></div>
+          <p class="post-excerpt">&amp; means shared, not read-only. How Cell, RefCell and Mutex each keep changes safe, and a small Rc built from scratch to show why it needs one of them.</p>
+        </a>
+      </li>
+      <li class="post-item">
+        <a href="draft67-part3.html">
+          <h2>Part 3: Lifetimes</h2>
+          <div class="post-meta">December 2026 &middot; <code>draft67-part3.html</code></div>
+          <p class="post-excerpt">The longer string is still alive, so why won't it compile? What 'a promises, when you can leave it out, and what 'static really asks for.</p>
+        </a>
+      </li>
+      <li class="post-item">
+        <a href="draft67-part4.html">
+          <h2>Part 4: Generics or dyn</h2>
+          <div class="post-meta">December 2026 &middot; <code>draft67-part4.html</code></div>
+          <p class="post-excerpt">Two shapes, one return type. Who picks the type and when it's settled, for generics, impl Trait and dyn Trait, and why some traits can't be dyn.</p>
+        </a>
+      </li>
+      <li class="post-item">
+        <a href="draft67-part5.html">
+          <h2>Part 5: Five Ways to Convert</h2>
+          <div class="post-meta">December 2026 &middot; <code>draft67-part5.html</code></div>
+          <p class="post-excerpt">Deref coercion, AsRef, Into, Borrow and Cow, sorted by what a function needs from its argument: to look, to keep, to use as a key, or to change only sometimes.</p>
+        </a>
+      </li>
+      <li class="post-item">
+        <a href="draft67-part6.html">
+          <h2>Part 6: Closures</h2>
+          <div class="post-meta">December 2026 &middot; <code>draft67-part6.html</code></div>
+          <p class="post-excerpt">Two closures own a String, and only one can be called twice. What closures capture, what move changes, and how to choose between Fn, FnMut and FnOnce.</p>
+        </a>
+      </li>
+      <li class="post-item">
+        <a href="draft67-part7.html">
+          <h2>Part 7: Send and Sync</h2>
+          <div class="post-meta">December 2026 &middot; <code>draft67-part7.html</code></div>
+          <p class="post-excerpt">Arc can cross threads, so why can't this one? How the compiler works out Send and Sync from a type's fields, and what Arc does and doesn't fix.</p>
+        </a>
+      </li>
+      <li class="post-item">
+        <a href="draft67-part8.html">
+          <h2>Part 8: Futures and Pin</h2>
+          <div class="post-meta">December 2026 &middot; <code>draft67-part8.html</code></div>
+          <p class="post-excerpt">What calling an async fn does, a ten-line executor, what a future remembers between awaits, and why some futures mustn't be moved.</p>
+        </a>
+      </li>
+    </ul>
+
     <h2 class="draft-section">Learning to Make Music</h2>
     <p class="draft-series-label">4 parts — the ideas behind making music in a DAW, one per part, each with a playable embed; the song you build carries from part to part</p>
     <ul class="post-list">

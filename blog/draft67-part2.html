@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rust, One Puzzle at a Time, Part 2: Changing Things Through &amp; - Telex</title>
+  <meta name="description" content="How Rust lets you change a value through a shared reference: Cell, RefCell and Mutex, what each one checks, and a small Rc built with a Cell inside.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>Rust, One Puzzle at a Time, Part 2: Changing Things Through &amp;</h1>
+      <div class="post-meta">December 2026</div>
+      <p class="series-nav">Part 2 of 8 in <a href="#series-index">Rust, One Puzzle at a Time</a></p>
+      <p class="series-nav">Previous: <a href="draft67-part1.html">Part 1: Deref and Drop</a> | Next: <a href="draft67-part3.html">Part 3: Lifetimes</a></p>
+<p>Here's a program with a mistake in it. The question is who finds it: the compiler, or you, when it runs?</p>
+<pre><code><span class="kw">use</span> std::cell::<span class="ty">RefCell</span>;
+
+<span class="kw">let</span> scores = <span class="ty">RefCell</span>::<span class="fn">new</span>(<span class="mac">vec!</span>[<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]);
+<span class="kw">let</span> seen = scores.<span class="fn">borrow</span>();
+scores.<span class="fn">borrow_mut</span>().<span class="fn">push</span>(<span class="num">4</span>);
+<span class="mac">println!</span>(<span class="str">"{seen:?}"</span>);</code></pre>
+<p>Notice that <code>scores</code> isn't <code>mut</code>. Hold on to your answer.</p>
+<p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines.</p>
+<h2><code>&amp;</code> means shared, not read-only</h2>
+<p>It's natural to read <code>&amp;T</code> as "read-only" and <code>&amp;mut T</code> as "writable". The more accurate names are <strong>shared</strong> and <strong>exclusive</strong>. While you hold a <code>&amp;mut T</code>, nobody else can reach the value. While you hold a <code>&amp;T</code>, others might.</p>
+<p>For most types, shared does mean read-only, because changing something others are looking at is how you get bugs. But that's only the default. If a type has some other way to keep changes safe, it can allow them through <code>&amp;</code>. That's called interior mutability, and each type that offers it has its own answer to one question: <strong>what stops two people getting in each other's way?</strong></p>
+<h2>1. <code>Cell</code>: nobody gets a reference</h2>
+<pre><code><span class="kw">use</span> std::cell::<span class="ty">Cell</span>;
+
+<span class="kw">let</span> hits = <span class="ty">Cell</span>::<span class="fn">new</span>(<span class="num">0</span>);
+<span class="kw">let</span> a = &amp;hits;
+<span class="kw">let</span> b = &amp;hits;
+a.<span class="fn">set</span>(a.<span class="fn">get</span>() + <span class="num">1</span>);
+b.<span class="fn">set</span>(b.<span class="fn">get</span>() + <span class="num">1</span>);
+<span class="mac">println!</span>(<span class="str">"{}"</span>, hits.<span class="fn">get</span>());</code></pre>
+<pre><code>2</code></pre>
+<p>Two shared references, both changing the same value. It's safe because <code>Cell</code> never lets you hold a reference to what's inside. <code>get</code> copies the value out, <code>set</code> puts a new one in, and nobody can be caught halfway through reading. There's nothing to check, so it costs nothing at run time.</p>
+<p><code>get</code> needs the value to be <code>Copy</code>. For anything else, <code>replace</code> and <code>take</code> swap a value out and leave another in its place.</p>
+<blockquote><strong>Say it:</strong> don't look at it, just swap it.</blockquote>
+<h2>2. <code>RefCell</code>: borrows are counted as you go</h2>
+<p>You can't push onto a <code>Vec</code> by swapping numbers in and out. You need a real <code>&amp;mut Vec</code>. <code>RefCell</code> gives you one, and keeps count of who has what. The rule is the one you know, any number of readers or one writer, but it's checked while the program runs.</p>
+<p>If you'd like to ask first, <code>try_borrow_mut</code> returns a <code>Result</code>:</p>
+<pre><code><span class="kw">use</span> std::cell::<span class="ty">RefCell</span>;
+
+<span class="kw">let</span> scores = <span class="ty">RefCell</span>::<span class="fn">new</span>(<span class="mac">vec!</span>[<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]);
+{
+    <span class="kw">let</span> seen = scores.<span class="fn">borrow</span>();
+    <span class="mac">println!</span>(<span class="str">"{} {}"</span>, seen.<span class="fn">len</span>(), scores.<span class="fn">try_borrow_mut</span>().<span class="fn">is_err</span>());
+}
+<span class="mac">println!</span>(<span class="str">"{}"</span>, scores.<span class="fn">try_borrow_mut</span>().<span class="fn">is_err</span>());</code></pre>
+<pre><code>3 true
+false</code></pre>
+<p><code>borrow</code> and <code>borrow_mut</code> return guards, just like <code>Mutex::lock</code> in <a href="draft67-part1.html">part 1</a>. <code>Deref</code> lets you use them as the value, and <code>Drop</code> hands the borrow back. So the borrow lasts as long as the guard does, and here that's the inner block.</p>
+<blockquote><strong>Say it:</strong> the usual borrowing rules, checked when it runs.</blockquote>
+<h2>3. What it's for: a small <code>Rc</code></h2>
+<p><code>Rc::clone</code> takes <code>&amp;self</code>. It has to, since the whole point is that several owners share the value. But it also has to add one to the count. That's interior mutability, and it's easiest to see if you build it.</p>
+<pre><code><span class="kw">use</span> std::cell::<span class="ty">Cell</span>;
+<span class="kw">use</span> std::ops::<span class="ty">Deref</span>;
+<span class="kw">use</span> std::ptr::<span class="ty">NonNull</span>;
+
+<span class="kw">struct</span> <span class="ty">Inner</span>&lt;<span class="ty">T</span>&gt; {
+    count: <span class="ty">Cell</span>&lt;<span class="ty">usize</span>&gt;,
+    value: <span class="ty">T</span>,
+}
+
+<span class="kw">struct</span> <span class="ty">Shared</span>&lt;<span class="ty">T</span>&gt; {
+    ptr: <span class="ty">NonNull</span>&lt;<span class="ty">Inner</span>&lt;<span class="ty">T</span>&gt;&gt;,
+}
+
+<span class="kw">impl</span>&lt;<span class="ty">T</span>&gt; <span class="ty">Shared</span>&lt;<span class="ty">T</span>&gt; {
+    <span class="kw">fn</span> <span class="fn">new</span>(value: <span class="ty">T</span>) -&gt; <span class="ty">Self</span> {
+        <span class="kw">let</span> inner = <span class="ty">Box</span>::<span class="fn">new</span>(<span class="ty">Inner</span> { count: <span class="ty">Cell</span>::<span class="fn">new</span>(<span class="num">1</span>), value });
+        <span class="ty">Shared</span> { ptr: <span class="ty">NonNull</span>::<span class="fn">from</span>(<span class="ty">Box</span>::<span class="fn">leak</span>(inner)) }
+    }
+
+    <span class="kw">fn</span> <span class="fn">inner</span>(&amp;<span class="kw">self</span>) -&gt; &amp;<span class="ty">Inner</span>&lt;<span class="ty">T</span>&gt; {
+        <span class="cm">// SAFETY: the Inner is only freed when the last Shared is dropped.</span>
+        <span class="kw">unsafe</span> { <span class="kw">self</span>.ptr.<span class="fn">as_ref</span>() }
+    }
+}</code></pre>
+<p>The value and the count live together on the heap, and each <code>Shared</code> is a pointer to them. <code>Box::leak</code> gives up the box without freeing it, because no single <code>Shared</code> owns it any more. From here on, freeing it is our job.</p>
+<p>Now the three traits:</p>
+<pre><code><span class="kw">impl</span>&lt;<span class="ty">T</span>&gt; <span class="ty">Clone</span> <span class="kw">for</span> <span class="ty">Shared</span>&lt;<span class="ty">T</span>&gt; {
+    <span class="kw">fn</span> <span class="fn">clone</span>(&amp;<span class="kw">self</span>) -&gt; <span class="ty">Self</span> {
+        <span class="kw">let</span> count = &amp;<span class="kw">self</span>.<span class="fn">inner</span>().count;
+        count.<span class="fn">set</span>(count.<span class="fn">get</span>() + <span class="num">1</span>);
+        <span class="ty">Shared</span> { ptr: <span class="kw">self</span>.ptr }
+    }
+}
+
+<span class="kw">impl</span>&lt;<span class="ty">T</span>&gt; <span class="ty">Deref</span> <span class="kw">for</span> <span class="ty">Shared</span>&lt;<span class="ty">T</span>&gt; {
+    <span class="kw">type</span> <span class="ty">Target</span> = <span class="ty">T</span>;
+    <span class="kw">fn</span> <span class="fn">deref</span>(&amp;<span class="kw">self</span>) -&gt; &amp;<span class="ty">T</span> {
+        &amp;<span class="kw">self</span>.<span class="fn">inner</span>().value
+    }
+}
+
+<span class="kw">impl</span>&lt;<span class="ty">T</span>&gt; <span class="ty">Drop</span> <span class="kw">for</span> <span class="ty">Shared</span>&lt;<span class="ty">T</span>&gt; {
+    <span class="kw">fn</span> <span class="fn">drop</span>(&amp;<span class="kw">mut</span> <span class="kw">self</span>) {
+        <span class="kw">let</span> count = <span class="kw">self</span>.<span class="fn">inner</span>().count.<span class="fn">get</span>();
+        <span class="kw">if</span> count == <span class="num">1</span> {
+            <span class="cm">// SAFETY: this is the last Shared, so nobody else can reach it.</span>
+            <span class="fn">drop</span>(<span class="kw">unsafe</span> { <span class="ty">Box</span>::<span class="fn">from_raw</span>(<span class="kw">self</span>.ptr.<span class="fn">as_ptr</span>()) });
+        } <span class="kw">else</span> {
+            <span class="kw">self</span>.<span class="fn">inner</span>().count.<span class="fn">set</span>(count - <span class="num">1</span>);
+        }
+    }
+}</code></pre>
+<p><code>clone</code> has only <code>&amp;self</code>, and changes the count anyway, because the count is a <code>Cell</code>. <code>Deref</code> is the one from part 1. And <code>Drop</code> takes one off the count, and frees the value when it's the last one out.</p>
+<pre><code><span class="kw">let</span> a = <span class="ty">Shared</span>::<span class="fn">new</span>(<span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>));
+<span class="kw">let</span> b = a.<span class="fn">clone</span>();
+<span class="mac">println!</span>(<span class="str">"{} {}"</span>, a.<span class="fn">len</span>(), a.<span class="fn">inner</span>().count.<span class="fn">get</span>());
+<span class="fn">drop</span>(b);
+<span class="mac">println!</span>(<span class="str">"{} {}"</span>, a.<span class="fn">len</span>(), a.<span class="fn">inner</span>().count.<span class="fn">get</span>());</code></pre>
+<pre><code>3 2
+3 1</code></pre>
+<p>The real <code>Rc</code> also has weak pointers, and guards against the count overflowing, so use that one. But the idea is all here, and it comes back in <a href="draft67-part7.html">part 7</a>.</p>
+<h2>4. <code>Rc&lt;RefCell&lt;T&gt;&gt;</code>: two jobs, two types</h2>
+<p><code>Rc</code> lets several owners share a value. <code>RefCell</code> lets you change a value through a shared reference. Neither does the other's job, so you often see them together:</p>
+<pre><code><span class="kw">use</span> std::cell::<span class="ty">RefCell</span>;
+<span class="kw">use</span> std::rc::<span class="ty">Rc</span>;
+
+<span class="kw">let</span> list = <span class="ty">Rc</span>::<span class="fn">new</span>(<span class="ty">RefCell</span>::<span class="fn">new</span>(<span class="mac">vec!</span>[<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]));
+<span class="kw">let</span> other = <span class="ty">Rc</span>::<span class="fn">clone</span>(&amp;list);
+other.<span class="fn">borrow_mut</span>().<span class="fn">push</span>(<span class="num">4</span>);
+<span class="mac">println!</span>(<span class="str">"{:?}"</span>, list.<span class="fn">borrow</span>());</code></pre>
+<pre><code>[1, 2, 3, 4]</code></pre>
+<p>Read it from the outside in: shared by several, checked as it runs, a list. <a href="rust-patterns-rc-refcell.html">Rc&lt;RefCell&lt;T&gt;&gt;</a> covers when to use it, and when it's a sign your design wants something else.</p>
+<h2>5. <code>Mutex</code>: the same idea, but it waits</h2>
+<p><code>Cell</code> and <code>RefCell</code> only work on one thread. <code>Mutex</code> is the version for several. Like <code>RefCell</code>, it gives you a guard. Unlike <code>RefCell</code>, when somebody else already has it, <code>lock</code> doesn't panic. It waits its turn.</p>
+<p>That's a different kind of failure. If you lock the same mutex twice on one thread, there's nobody to wait for but yourself, so it may hang forever or panic. A <code>RefCell</code> always panics, and tells you which line did it.</p>
+<h2>Back to the puzzle</h2>
+<p>It compiles. Then it panics on the <code>borrow_mut</code> line, and <code>seen</code> is never printed:</p>
+<pre><code><span class="kw">use</span> std::cell::<span class="ty">RefCell</span>;
+
+<span class="kw">let</span> scores = <span class="ty">RefCell</span>::<span class="fn">new</span>(<span class="mac">vec!</span>[<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>]);
+<span class="kw">let</span> seen = scores.<span class="fn">borrow</span>();
+scores.<span class="fn">borrow_mut</span>().<span class="fn">push</span>(<span class="num">4</span>);
+<span class="mac">println!</span>(<span class="str">"{seen:?}"</span>);</code></pre>
+<pre><code>RefCell already borrowed</code></pre>
+<p><code>seen</code> is a guard, and it's still in use on the last line. Asking for a writer while there's a reader breaks the rule. With a plain <code>Vec</code>, the compiler would have refused the program. With a <code>RefCell</code>, you've taken that check on yourself, so you find out when it runs.</p>
+<p>The fix is to let go of <code>seen</code> before you push: drop it, put it in a block, or print it first.</p>
+<h2>Cheat sheet</h2>
+<div class="figure-scroll">
+<table>
+<thead>
+<tr><th>Type</th><th>What keeps it safe</th><th>If you get it wrong</th><th>Threads</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Cell&lt;T&gt;</code></td><td>you never get a reference</td><td>you can't</td><td>one</td></tr>
+<tr><td><code>RefCell&lt;T&gt;</code></td><td>borrows counted at run time</td><td>it panics</td><td>one</td></tr>
+<tr><td><code>OnceCell&lt;T&gt;</code></td><td>it can only be set once</td><td><code>set</code> returns <code>Err</code></td><td>one</td></tr>
+<tr><td><code>Mutex&lt;T&gt;</code></td><td>one at a time</td><td>it waits, maybe forever</td><td>many</td></tr>
+<tr><td><code>RwLock&lt;T&gt;</code></td><td>many readers or one writer</td><td>it waits, maybe forever</td><td>many</td></tr>
+<tr><td><code>AtomicUsize</code></td><td>each change is a single step</td><td>you can't, for one value</td><td>many</td></tr>
+</tbody>
+</table>
+</div>
+<p>And the rule of thumb: use a plain <code>&amp;mut</code> if you can, <code>Cell</code> for small <code>Copy</code> values, and <code>RefCell</code> when you need a reference to what's inside. Keep every guard as short as possible.</p>
+<h2>What comes next</h2>
+<p>A guard ties a borrow to a scope, and <code>RefCell</code> checks it as the program runs. Most borrows are checked before it ever starts, and the compiler sometimes needs your help to do it. <a href="draft67-part3.html">Part 3</a> is about that help: lifetimes. For more on this part's types, see <a href="rust-patterns-interior-mutability.html">Interior Mutability</a>.</p>
+      <nav class="series-index" id="series-index">
+        <h2>Series index</h2>
+        <ol>
+          <li><a href="draft67-part1.html">Part 1: Deref and Drop</a></li>
+          <li><strong>Part 2: Changing Things Through &amp;</strong></li>
+          <li><a href="draft67-part3.html">Part 3: Lifetimes</a></li>
+          <li><a href="draft67-part4.html">Part 4: Generics or dyn</a></li>
+          <li><a href="draft67-part5.html">Part 5: Five Ways to Convert</a></li>
+          <li><a href="draft67-part6.html">Part 6: Closures</a></li>
+          <li><a href="draft67-part7.html">Part 7: Send and Sync</a></li>
+          <li><a href="draft67-part8.html">Part 8: Futures and Pin</a></li>
+        </ol>
+      </nav>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+</body>
+</html>
