@@ -41,7 +41,6 @@
     <span class="mac">println!</span>(<span class="str">"made it"</span>);
     <span class="fn">drop</span>(greeting);
 }</code></pre>
-<p>Hold on to your answer.</p>
 <p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines. There's no async runtime here, and no crates. We'll write the little we need.</p>
 <h2>1. A future is a value that can be asked</h2>
 <p>Calling an <code>async fn</code> gives you a <strong>future</strong>. It's a value that knows how to do some work, and does nothing until somebody asks. Asking is called polling, and there are two possible answers: <code>Ready(value)</code>, or <code>Pending</code>, which means "not yet, ask me again".</p>
@@ -66,7 +65,6 @@
 
 <span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">block_on</span>(<span class="fn">double</span>(<span class="num">21</span>)));</code></pre>
 <pre><code>42</code></pre>
-<blockquote><strong>Say it:</strong> I'll do it when you ask.</blockquote>
 <h2>2. <code>.await</code> is a place to stop</h2>
 <p><code>double</code> never has to wait. To see a future stop halfway, we need something that says <code>Pending</code> once:</p>
 <pre><code><span class="kw">struct</span> <span class="ty">Pause</span>(<span class="ty">bool</span>);
@@ -102,7 +100,6 @@ b1
 a2
 b2</code></pre>
 <p>Two functions take turns, on one thread. Neither of them ran to the end before the other started. That's async in Rust: functions that can stop at each <code>.await</code>, and somebody to go round asking.</p>
-<blockquote><strong>Say it:</strong> stop here if you have to, and carry on from here.</blockquote>
 <h2>3. What it remembers while it's stopped</h2>
 <p>A normal function keeps its variables on the stack, and they're gone when it returns. A stopped future has returned, to whoever polled it, but it still needs its variables next time. So they have to be kept in the future itself. The compiler turns an <code>async fn</code> into something like an enum, with a variant for each place it can stop.</p>
 <p>As with closures in <a href="draft67-part6.html">part 6</a>, you can weigh it:</p>
@@ -156,7 +153,6 @@ true</code></pre>
 a2
 done</code></pre>
 <p>You can now read that type from the inside out: a future that returns nothing, of a type we don't know, on the heap, that won't be moved.</p>
-<blockquote><strong>Say it:</strong> it stays where it is from now on.</blockquote>
 <h2>6. What it carries decides where it can go</h2>
 <p>One more thing follows from section 3. If a future holds its variables, then whether it's <code>Send</code> depends on them, by <a href="draft67-part7.html">part 7</a>'s rule about fields:</p>
 <pre><code><span class="kw">use</span> std::rc::<span class="ty">Rc</span>;

@@ -43,7 +43,7 @@
 });
 t.<span class="fn">join</span>().<span class="fn">unwrap</span>();
 <span class="mac">println!</span>(<span class="str">"{}"</span>, total.<span class="fn">borrow</span>());</code></pre>
-<p>Only one thread ever touches the number at a time, because <code>join</code> waits for the other one to finish. Hold on to your answer.</p>
+<p>Only one thread ever touches the number at a time, because <code>join</code> waits for the other one to finish.</p>
 <p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines.</p>
 <h2>Two questions about a type</h2>
 <p>Rust has no list of types that are safe to use with threads. It has two traits, and each one answers a question about a type:</p>
@@ -66,7 +66,6 @@ t.<span class="fn">join</span>().<span class="fn">unwrap</span>();
 <span class="fn">is_sync</span>::&lt;<span class="ty">Cell</span>&lt;<span class="ty">i32</span>&gt;&gt;();</code></pre>
 <pre><code>error[E0277]: `Cell&lt;i32&gt;` cannot be shared between threads safely</code></pre>
 <p>A <code>Cell</code> changes through a shared reference, with nothing to stop two threads doing it at once. If only one thread has it, that's fine, whichever thread it is.</p>
-<blockquote><strong>Say it:</strong> can I give it away? Can we both look at it?</blockquote>
 <h2>1. Nobody writes these down</h2>
 <p>You won't find <code>impl Send for User</code> in ordinary code. The compiler works it out from the fields. If every field is <code>Send</code>, so is the struct, and the same goes for <code>Sync</code>. One field that isn't, and the whole struct isn't.</p>
 <p>Here's the <code>Shared</code> pointer from <a href="draft67-part2.html">part 2</a>, our small <code>Rc</code>. We never said a word about threads:</p>
@@ -113,7 +112,6 @@ note: required because it appears within the type `Shared&lt;i32&gt;`</code></pr
 <span class="mac">println!</span>(<span class="str">"{}"</span>, total.<span class="fn">lock</span>().<span class="fn">unwrap</span>());</code></pre>
 <pre><code>4000</code></pre>
 <p><code>Mutex</code> asks only that <code>T</code> is <code>Send</code>, and gives you <code>Sync</code> in return. That makes sense if you think about what a lock does. Only one thread has the value at a time, so it's never really shared. It's handed around.</p>
-<blockquote><strong>Say it:</strong> <code>Arc</code> shares it. <code>Mutex</code> takes turns.</blockquote>
 <h2>4. When you don't need <code>Arc</code></h2>
 <p><code>thread::spawn</code> needs <code>'static</code>, because the thread might outlive the function. If you know it won't, say so with a scope, and plain borrows work:</p>
 <pre><code><span class="kw">use</span> std::sync::<span class="ty">Mutex</span>;

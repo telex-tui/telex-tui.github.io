@@ -38,7 +38,7 @@
 <span class="kw">let</span> seen = scores.<span class="fn">borrow</span>();
 scores.<span class="fn">borrow_mut</span>().<span class="fn">push</span>(<span class="num">4</span>);
 <span class="mac">println!</span>(<span class="str">"{seen:?}"</span>);</code></pre>
-<p>Notice that <code>scores</code> isn't <code>mut</code>. Hold on to your answer.</p>
+<p><code>scores</code> isn't <code>mut</code>.</p>
 <p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines.</p>
 <h2><code>&amp;</code> means shared, not read-only</h2>
 <p>It's natural to read <code>&amp;T</code> as "read-only" and <code>&amp;mut T</code> as "writable". The more accurate names are <strong>shared</strong> and <strong>exclusive</strong>. While you hold a <code>&amp;mut T</code>, nobody else can reach the value. While you hold a <code>&amp;T</code>, others might.</p>
@@ -55,7 +55,6 @@ b.<span class="fn">set</span>(b.<span class="fn">get</span>() + <span class="num
 <pre><code>2</code></pre>
 <p>Two shared references, both changing the same value. It's safe because <code>Cell</code> never lets you hold a reference to what's inside. <code>get</code> copies the value out, <code>set</code> puts a new one in, and nobody can be caught halfway through reading. There's nothing to check, so it costs nothing at run time.</p>
 <p><code>get</code> needs the value to be <code>Copy</code>. For anything else, <code>replace</code> and <code>take</code> swap a value out and leave another in its place.</p>
-<blockquote><strong>Say it:</strong> don't look at it, just swap it.</blockquote>
 <h2>2. <code>RefCell</code>: borrows are counted as you go</h2>
 <p>You can't push onto a <code>Vec</code> by swapping numbers in and out. You need a real <code>&amp;mut Vec</code>. <code>RefCell</code> gives you one, and keeps count of who has what. The rule is the one you know, any number of readers or one writer, but it's checked while the program runs.</p>
 <p>If you'd like to ask first, <code>try_borrow_mut</code> returns a <code>Result</code>:</p>
@@ -70,7 +69,6 @@ b.<span class="fn">set</span>(b.<span class="fn">get</span>() + <span class="num
 <pre><code>3 true
 false</code></pre>
 <p><code>borrow</code> and <code>borrow_mut</code> return guards, just like <code>Mutex::lock</code> in <a href="draft67-part1.html">part 1</a>. <code>Deref</code> lets you use them as the value, and <code>Drop</code> hands the borrow back. So the borrow lasts as long as the guard does, and here that's the inner block.</p>
-<blockquote><strong>Say it:</strong> the usual borrowing rules, checked when it runs.</blockquote>
 <h2>3. What it's for: a small <code>Rc</code></h2>
 <p><code>Rc::clone</code> takes <code>&amp;self</code>. It has to, since the whole point is that several owners share the value. But it also has to add one to the count. That's interior mutability, and it's easiest to see if you build it.</p>
 <pre><code><span class="kw">use</span> std::cell::<span class="ty">Cell</span>;

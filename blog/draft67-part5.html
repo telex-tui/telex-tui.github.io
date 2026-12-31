@@ -50,14 +50,13 @@
 <pre><code><span class="kw">let</span> name = <span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"ada"</span>);
 <span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">plain</span>(&amp;name));
 <span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">generic</span>(&amp;name));</code></pre>
-<p>(<code>?Sized</code> lets <code>T</code> be <code>str</code>, which has no fixed size. It isn't the catch.) Hold on to your answer.</p>
+<p>(<code>?Sized</code> lets <code>T</code> be <code>str</code>, which has no fixed size. It isn't the catch.)</p>
 <p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines.</p>
 <h2>The question</h2>
 <p>Rust has a lot of ways to turn one type into another, and their names don't help much. It's easier from the other side. When you write a function, ask: <strong>what do I need from this argument?</strong> To look at it, to keep it, to use it as a key, or to change it only sometimes? Each answer has its own tool.</p>
 <h2>1. Just looking: <code>&amp;str</code></h2>
 <p>If you want to read some text, take <code>&amp;str</code>. Your caller can pass a literal, or a <code>&amp;String</code>, or a <code>&amp;Box&lt;String&gt;</code>, because of the deref coercion in <a href="draft67-part1.html">part 1</a>. You don't need a trait at all. The same goes for <code>&amp;[T]</code> rather than <code>&amp;Vec&lt;T&gt;</code>.</p>
 <p>This is the right answer more often than any of the others, so try it first.</p>
-<blockquote><strong>Say it:</strong> let me see it.</blockquote>
 <h2>2. Looking at many kinds of thing: <code>AsRef</code></h2>
 <p><code>AsRef&lt;str&gt;</code> means "you can get a <code>&amp;str</code> out of this, cheaply". Take it when you'd like to accept things that coercion can't reach:</p>
 <pre><code><span class="kw">fn</span> <span class="fn">total_len</span>&lt;<span class="ty">S</span>: <span class="ty">AsRef</span>&lt;<span class="ty">str</span>&gt;&gt;(items: &amp;[<span class="ty">S</span>]) -&gt; <span class="ty">usize</span> {
@@ -70,7 +69,6 @@
 6</code></pre>
 <p>A <code>&amp;[String]</code> can't turn into a <code>&amp;[&amp;str]</code>, because the items are laid out differently in memory. So a function taking <code>&amp;[&amp;str]</code> would refuse the second call. With <code>AsRef</code>, each item is converted as you get to it.</p>
 <p>The standard library does this for file names. <code>File::open</code> takes <code>AsRef&lt;Path&gt;</code>, which is why you can hand it a <code>&amp;str</code>, a <code>String</code> or a <code>PathBuf</code>.</p>
-<blockquote><strong>Say it:</strong> anything I can see as one of these.</blockquote>
 <h2>3. Keeping it: <code>Into</code></h2>
 <p>If your function is going to store a <code>String</code>, taking <code>&amp;str</code> hides a cost. A caller who already has a <code>String</code> lends it to you, and you copy it. Take <code>impl Into&lt;String&gt;</code>, and they can give it to you instead:</p>
 <pre><code><span class="kw">struct</span> <span class="ty">User</span> {
@@ -91,7 +89,6 @@
 <pre><code>true bob</code></pre>
 <p>The <code>true</code> says that the string inside <code>a</code> is at the same address as before. It was moved, not copied. <code>"bob"</code> had to be copied, because a literal doesn't own anything.</p>
 <p>You use <code>Into</code> in your signatures, but you implement <code>From</code> on your types. Write <code>impl From&lt;A&gt; for B</code>, and <code>a.into()</code> comes free. It's also what <code>?</code> uses to convert errors.</p>
-<blockquote><strong>Say it:</strong> give me one of these, or something that can become one.</blockquote>
 <h2>4. Using it as a key: <code>Borrow</code></h2>
 <p>This is a line you've probably written without thinking about it:</p>
 <pre><code><span class="kw">use</span> std::collections::<span class="ty">HashMap</span>;
@@ -117,7 +114,6 @@ ages.<span class="fn">insert</span>(<span class="ty">String</span>::<span class=
 <pre><code>true
 false</code></pre>
 <p>So <code>String</code> implements <code>AsRef&lt;[u8]&gt;</code>, but not <code>Borrow&lt;[u8]&gt;</code>. You'll rarely write <code>Borrow</code> yourself, unless you're building something like a map.</p>
-<blockquote><strong>Say it:</strong> the same key, just borrowed.</blockquote>
 <h2>5. Changing it only sometimes: <code>Cow</code></h2>
 <p>This function swaps spaces for underscores. Most names don't have any spaces, so most of the time a new <code>String</code> would be a waste:</p>
 <pre><code><span class="kw">use</span> std::borrow::<span class="ty">Cow</span>;
@@ -137,7 +133,6 @@ false</code></pre>
 <pre><code>ada true
 ada_lovelace false</code></pre>
 <p>A <code>Cow</code> is an enum: either a borrowed <code>&amp;str</code> or an owned <code>String</code>. It implements <code>Deref</code>, so the caller can use it as a <code>&amp;str</code> without caring which. If they need a <code>String</code>, <code>into_owned</code> gives them one, and copies only if it has to. <a href="rust-patterns-cow.html">Cow</a> has more.</p>
-<blockquote><strong>Say it:</strong> yours if it was fine already, or a new one if I had to change it.</blockquote>
 <h2>Back to the puzzle</h2>
 <p><code>plain(&amp;name)</code> compiles. <code>generic(&amp;name)</code> doesn't:</p>
 <pre><code><span class="mac">println!</span>(<span class="str">"{}"</span>, <span class="fn">generic</span>(&amp;name));</code></pre>

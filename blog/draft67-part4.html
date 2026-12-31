@@ -49,7 +49,7 @@
 <pre><code><span class="kw">fn</span> <span class="fn">pick</span>(wide: <span class="ty">bool</span>) -&gt; <span class="kw">impl</span> <span class="ty">Shape</span> {
     <span class="kw">if</span> wide { <span class="ty">Rect</span>(<span class="num">3.0</span>, <span class="num">2.0</span>) } <span class="kw">else</span> { <span class="ty">Square</span>(<span class="num">2.0</span>) }
 }</code></pre>
-<p>Both types implement <code>Shape</code>, and the function promises to return something that implements <code>Shape</code>. Hold on to your answer.</p>
+<p>Both types implement <code>Shape</code>, and the function promises to return something that implements <code>Shape</code>.</p>
 <p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines. Sizes are for a 64-bit machine.</p>
 <h2>The question</h2>
 <p>There are three ways to say "some type that implements <code>Shape</code>": <code>T: Shape</code>, <code>impl Shape</code> and <code>dyn Shape</code>. They look alike, and they differ in one thing: <strong>who knows the real type, and when?</strong></p>
@@ -61,7 +61,6 @@
 <pre><code>8 12</code></pre>
 <p>The caller picks <code>T</code>, and the compiler knows what it is at every call. So it makes a separate copy of <code>double</code> for each type you use: one that calls <code>Square</code>'s <code>area</code> directly, and one that calls <code>Rect</code>'s. This is called monomorphization. The calls are as fast as if you'd written each copy by hand, and the price is more code to compile, and a bigger program.</p>
 <p>As a parameter, <code>s: &amp;impl Shape</code> means nearly the same thing. The caller still picks. The only thing you lose is the name <code>T</code>, so nobody can write <code>double::&lt;Square&gt;</code>.</p>
-<blockquote><strong>Say it:</strong> you pick the type, and I'll build a version for it.</blockquote>
 <h2>2. <code>impl Trait</code> as a return type: one type, name withheld</h2>
 <p>Move <code>impl Shape</code> to the other side of the arrow and the roles swap. Now <strong>the function</strong> picks the type, and the caller only knows that it's a <code>Shape</code>:</p>
 <pre><code><span class="kw">fn</span> <span class="fn">unit</span>() -&gt; <span class="kw">impl</span> <span class="ty">Shape</span> {
@@ -73,7 +72,6 @@
 <pre><code>1 8</code></pre>
 <p>It's 8 bytes, one <code>f64</code>. That's a bare <code>Square</code>, with no pointer and nothing added. The compiler knows exactly what it is. It just won't let the caller rely on it. That's handy for types with long names, and for closures, which have no name you could write.</p>
 <p>But it's still <strong>one</strong> type, settled when the program is compiled.</p>
-<blockquote><strong>Say it:</strong> it's one particular type, and I'm not saying which.</blockquote>
 <h2>3. <code>dyn Trait</code>: found out as it runs</h2>
 <p>Sometimes nobody can know the type in advance. A list of mixed shapes is the usual case:</p>
 <pre><code><span class="kw">let</span> shapes: <span class="ty">Vec</span>&lt;<span class="ty">Box</span>&lt;<span class="kw">dyn</span> <span class="ty">Shape</span>&gt;&gt; = <span class="mac">vec!</span>[
@@ -87,7 +85,6 @@
 8 16</code></pre>
 <p>A <code>Vec</code> needs all its items to be the same size, and a <code>Square</code> and a <code>Rect</code> aren't. Every <code>Box&lt;dyn Shape&gt;</code> is, whatever's inside it. And look at that size: 16 bytes, twice as big as a normal box. The second half points at a table of functions for the real type, the vtable. When you call <code>s.area()</code>, the program looks <code>area</code> up in that table and calls what it finds.</p>
 <p>So the lookup happens as the program runs, and one piece of code handles every shape. <a href="draft54.html">What dyn Redacts</a> draws all of this in memory.</p>
-<blockquote><strong>Say it:</strong> I'll find out which one it is when I get there.</blockquote>
 <h2>4. Behind a pointer, always</h2>
 <p><code>dyn Shape</code> on its own has no fixed size, so you can't put one in a variable or pass it by value:</p>
 <pre><code><span class="kw">fn</span> <span class="fn">total</span>(s: <span class="kw">dyn</span> <span class="ty">Shape</span>) -&gt; <span class="ty">f64</span> {

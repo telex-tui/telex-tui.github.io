@@ -31,7 +31,7 @@
       <div class="post-meta">December 2026</div>
       <p class="series-nav">Part 1 of 8 in <a href="#series-index">Rust, One Puzzle at a Time</a></p>
       <p class="series-nav">Previous: none | Next: <a href="draft67-part2.html">Part 2: Changing Things Through &amp;</a></p>
-<p>Every part of this series starts with a short program. Decide what it does before you read on. This one has a small smart pointer in it, called <code>Loud</code>: it holds a value, and it tells you when it's dropped.</p>
+<p>Every part of this series starts with a short program, and ends with what it does. This one has a small smart pointer in it, called <code>Loud</code>: it holds a value, and it tells you when it's dropped.</p>
 <pre><code><span class="kw">use</span> std::ops::<span class="ty">Deref</span>;
 
 <span class="kw">struct</span> <span class="ty">Loud</span>&lt;<span class="ty">T</span>&gt; {
@@ -64,7 +64,6 @@
     <span class="mac">println!</span>(<span class="str">"end"</span>);
 }</code></pre>
 <p>There are two questions in there. <code>shout</code> wants a <code>&amp;str</code> and <code>Loud</code> has no <code>len</code> method, so does it compile at all? And if it does, in what order do the three <code>dropping</code> lines come out?</p>
-<p>Hold on to your answers. We'll come back to them at the end.</p>
 <p>Every example in this series was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines.</p>
 <h2>Two traits</h2>
 <p>A smart pointer is a struct that owns or guards a value and lets you use it as if it were a reference to that value. <code>Box</code>, <code>Rc</code> and <code>MutexGuard</code> are all ordinary structs. Two traits do the work. <code>Deref</code> decides what you reach when you go through the pointer, and <code>Drop</code> decides what happens when it goes away.</p>
@@ -94,7 +93,6 @@
 <span class="kw">let</span> s: <span class="ty">String</span> = *a;</code></pre>
 <pre><code>error[E0507]: cannot move out of dereference of `Loud&lt;String&gt;`</code></pre>
 <p><code>Box</code> is the exception. <code>let s = *boxed;</code> does move the value out, because the compiler has a rule just for <code>Box</code>. No other pointer gets that.</p>
-<blockquote><strong>Say it:</strong> go through the pointer to what it points at.</blockquote>
 <h2>2. <code>&amp;</code> converts when the target type is known</h2>
 <p><code>shout(&amp;a)</code> passes a <code>&amp;Loud&lt;String&gt;</code> where a <code>&amp;str</code> is wanted. The compiler looks for a way across, one <code>deref</code> at a time: <code>&amp;Loud&lt;String&gt;</code> to <code>&amp;String</code>, then <code>&amp;String</code> to <code>&amp;str</code>, because <code>String</code> implements <code>Deref&lt;Target = str&gt;</code>. This is deref coercion.</p>
 <p>It's the same rule that lets you pass <code>&amp;my_string</code> to every function that takes <code>&amp;str</code>. <a href="rust-deref-coercion.html">Deref Coercion</a> goes through the standard library's <code>Deref</code> types one by one.</p>
@@ -113,7 +111,6 @@
 </div>
 <p>What's missing is <code>&amp;T</code> to <code>&amp;mut U</code>. Others may be looking through that <code>&amp;T</code>, so it can never turn into a way to write.</p>
 <p>The conversion only ever goes from reference to reference, and only when the compiler already knows which type it's aiming for. Part 5 starts with a case where it doesn't.</p>
-<blockquote><strong>Say it:</strong> if a reference to what's inside would fit, use that.</blockquote>
 <h2>3. The dot keeps looking</h2>
 <p><code>c.len()</code> isn't a coercion, because there's no parameter type to aim for. It's the dot. When you call a method, the compiler looks for it on <code>Loud&lt;String&gt;</code>, doesn't find it, goes through <code>Deref</code>, and looks again on <code>String</code>, which has <code>len</code>. It stops at the first type that has the method.</p>
 <p>"First" matters. If the pointer itself has a method with that name, the pointer wins:</p>
@@ -128,7 +125,6 @@
 <pre><code>2
 2 ada ada</code></pre>
 <p><code>a.clone()</code> cloned the <code>Rc</code>, so there are two owners of one string. <code>(*a).clone()</code> went through the pointer first, so it copied the string, and the count stayed at 2. This is why people write <code>Rc::clone(&amp;a)</code>: it says which one they meant. It's also why <code>strong_count</code> is called as <code>Rc::strong_count(&amp;a)</code>. It isn't a method, so it can never hide one of yours.</p>
-<blockquote><strong>Say it:</strong> does this type have it? If not, does what it points at?</blockquote>
 <h2>4. Writing needs <code>DerefMut</code></h2>
 <p><code>Loud</code> gives out <code>&amp;T</code>, so you can read through it but not write:</p>
 <pre><code><span class="kw">let</span> <span class="kw">mut</span> n = <span class="ty">Loud</span> { name: <span class="str">"n"</span>, value: <span class="num">5</span> };
@@ -163,7 +159,6 @@ a.<span class="fn">drop</span>();</code></pre>
 <pre><code>dropping a
 end</code></pre>
 <p>And then there's <code>let _ =</code>. A plain <code>_</code> isn't a variable. It binds nothing, so a new value assigned to it has no owner, and it's dropped at the end of that very line. <code>_b</code>, with a letter after the underscore, is a real variable, and lives to the end of the scope.</p>
-<blockquote><strong>Say it:</strong> when nobody owns it any more, clean it up.</blockquote>
 <h2>6. Both at once: guards</h2>
 <p>Put the two traits together and you get a guard. <code>Mutex::lock</code> returns a <code>MutexGuard</code>. <code>Deref</code> and <code>DerefMut</code> let you use it as the data, and <code>Drop</code> unlocks the mutex:</p>
 <pre><code><span class="kw">use</span> std::sync::<span class="ty">Mutex</span>;
@@ -189,7 +184,6 @@ locked: false</code></pre>
 <span class="mac">println!</span>(<span class="str">"{a} {b} {c}"</span>);</code></pre>
 <pre><code>ada ada ada</code></pre>
 <p>The first <code>*</code> goes through the plain reference, the second through the <code>Box</code>, and the third through the <code>String</code>. Most of the time you can write <code>x</code> and let coercion do it. You need the stars when there's no target type to guide it.</p>
-<blockquote><strong>Say it:</strong> take off this many layers, and borrow what's left.</blockquote>
 <h2>8. <code>Deref</code> isn't inheritance</h2>
 <p>Since the dot looks through <code>Deref</code>, it's tempting to use it to borrow another type's methods. Give <code>Employee</code> a <code>Deref</code> to <code>Person</code>, and <code>employee.name()</code> works. But an <code>Employee</code> still isn't a <code>Person</code>. It doesn't get any of <code>Person</code>'s traits, so it won't pass a <code>T: Greet</code> bound just because <code>Person</code> does. And anyone reading the code will expect a pointer. Write the method you need, or hand out the <code>Person</code> with a method of its own.</p>
 <h2>Back to the puzzle</h2>
@@ -206,16 +200,16 @@ dropping a</code></pre>
 <div class="figure-scroll">
 <table>
 <thead>
-<tr><th>You write</th><th>What happens</th><th>You say</th></tr>
+<tr><th>You write</th><th>What happens</th></tr>
 </thead>
 <tbody>
-<tr><td><code>*p</code></td><td><code>*Deref::deref(&amp;p)</code></td><td>go through the pointer</td></tr>
-<tr><td><code>f(&amp;p)</code></td><td><code>deref</code> until the type fits</td><td>use what's inside, if it fits</td></tr>
-<tr><td><code>p.method()</code></td><td>the pointer's own methods first, then what it points at</td><td>who has this?</td></tr>
-<tr><td><code>&amp;**p</code></td><td>two layers off, then a borrow</td><td>what's two steps in</td></tr>
-<tr><td><code>*p = x</code></td><td>needs <code>DerefMut</code></td><td>write through the pointer</td></tr>
-<tr><td><code>drop(p)</code></td><td>cleaned up now</td><td>I'm done with this</td></tr>
-<tr><td><code>let _ = new()</code></td><td>cleaned up on this line</td><td>I never wanted it</td></tr>
+<tr><td><code>*p</code></td><td><code>*Deref::deref(&amp;p)</code></td></tr>
+<tr><td><code>f(&amp;p)</code></td><td><code>deref</code> until the type fits</td></tr>
+<tr><td><code>p.method()</code></td><td>the pointer's own methods first, then what it points at</td></tr>
+<tr><td><code>&amp;**p</code></td><td>two layers off, then a borrow</td></tr>
+<tr><td><code>*p = x</code></td><td>needs <code>DerefMut</code></td></tr>
+<tr><td><code>drop(p)</code></td><td>cleaned up now</td></tr>
+<tr><td><code>let _ = new()</code></td><td>cleaned up on this line</td></tr>
 </tbody>
 </table>
 </div>
