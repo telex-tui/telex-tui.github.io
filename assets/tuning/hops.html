@@ -6,9 +6,9 @@
 <title>Hop to the Opposite</title>
 <style>
   :root {
-    --bg: #0d1117; --card: #161b22; --code: #1c2128; --border: #30363d;
-    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
-    --sticker: #f2cc60; --good: #3fb950; --dial: #bc8cff; --chain: #f0883e;
+    --bg: #1d2021; --card: #282828; --code: #32302f; --border: #504945;
+    --text: #ebdbb2; --muted: #a89984; --accent: #83a598;
+    --sticker: #fabd2f; --good: #b8bb26; --dial: #d3869b; --chain: #fe8019;
   }
   html, body { margin: 0; background: transparent; color: var(--text);
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
@@ -95,7 +95,7 @@
     for (let j = 0; j < 12; j++) {
       const d = A[j], [x, y] = polar(cx, cy, R, d), [lx, ly] = polar(cx, cy, R + 18, d);
       const top = !override && j === root(), bot = !override && j === (root() + 7) % 12;
-      el('circle', { cx: x, cy: y, r: top || bot ? 6.5 : 4.5, fill: j === 0 ? COL.sticker : top ? COL.accent : COL.text, stroke: bot ? COL.chain : '#0d1117', 'stroke-width': bot ? 3 : 1 }, svg);
+      el('circle', { cx: x, cy: y, r: top || bot ? 6.5 : 4.5, fill: j === 0 ? COL.sticker : top ? COL.accent : COL.text, stroke: bot ? COL.chain : '#1d2021', 'stroke-width': bot ? 3 : 1 }, svg);
       el('text', { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: top || bot ? COL.text : COL.muted, 'font-weight': top || bot ? 600 : 400 }, svg, NAMES[j]);
     }
   }

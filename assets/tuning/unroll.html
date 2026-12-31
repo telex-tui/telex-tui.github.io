@@ -6,9 +6,9 @@
 <title>Unroll</title>
 <style>
   :root {
-    --bg: #0d1117; --card: #161b22; --code: #1c2128; --border: #30363d;
-    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
-    --sticker: #f2cc60; --band: #d29922; --good: #3fb950; --miss: #f85149;
+    --bg: #1d2021; --card: #282828; --code: #32302f; --border: #504945;
+    --text: #ebdbb2; --muted: #a89984; --accent: #83a598;
+    --sticker: #fabd2f; --band: #fe8019; --good: #b8bb26; --miss: #fb4934;
   }
   html, body { margin: 0; background: transparent; color: var(--text);
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
@@ -110,16 +110,16 @@
     const H = kh + 34;
     kb.setAttribute('viewBox', `0 0 ${w} ${H}`); kb.setAttribute('height', H);
     for (let i = 0; i < white; i++)
-      el('rect', { x: i * kw + 0.5, y: 0, width: kw - 1, height: kh, rx: 1.5, fill: '#e9ecef' }, kb);
+      el('rect', { x: i * kw + 0.5, y: 0, width: kw - 1, height: kh, rx: 1.5, fill: '#ebdbb2' }, kb);
     for (let i = 0; i < white - 1; i++) {
       if ([0, 1, 3, 4, 5].includes(i % 7))
-        el('rect', { x: (i + 1) * kw - kw * 0.3, y: 0, width: kw * 0.6, height: kh * 0.6, rx: 1, fill: '#0d1117' }, kb);
+        el('rect', { x: (i + 1) * kw - kw * 0.3, y: 0, width: kw * 0.6, height: kh * 0.6, rx: 1, fill: '#1d2021' }, kb);
     }
     const r = Math.max(2.6, Math.min(kw * 0.36, 6.5));
     const labelEvery = w < 420 ? 1 : 1;
     for (let k = 0; k <= OCT; k++) {
       const cx = (7 * k + 0.5) * kw;
-      el('circle', { cx, cy: kh - r - 3, r, fill: C.sticker, stroke: '#7a5c00', 'stroke-width': 0.8 }, kb);
+      el('circle', { cx, cy: kh - r - 3, r, fill: C.sticker, stroke: '#7c4f0a', 'stroke-width': 0.8 }, kb);
       if (k % labelEvery === 0) {
         const anchor = k === 0 ? 'start' : k === OCT ? 'end' : 'middle';
         const tx = k === 0 ? 0 : k === OCT ? w : cx;
@@ -156,7 +156,7 @@
       const a = sx(pos(k * W)), b = sx(pos((k + 1) * W));
       const st = localStretch(k);
       const h = Math.max(1.6, 16 / Math.sqrt(st));
-      el('rect', { x: a, y: yBand - h / 2, width: Math.max(0.6, b - a), height: h, fill: C.band, 'fill-opacity': 0.85, stroke: '#0d1117', 'stroke-width': b - a > 4 ? 0.6 : 0 }, band);
+      el('rect', { x: a, y: yBand - h / 2, width: Math.max(0.6, b - a), height: h, fill: C.band, 'fill-opacity': 0.85, stroke: '#1d2021', 'stroke-width': b - a > 4 ? 0.6 : 0 }, band);
       if (b - a > 34 && s > 0.02)
         el('text', { x: (a + b) / 2, y: yBand - 13, 'text-anchor': 'middle', 'font-size': 10, fill: C.muted }, band, '×' + (st < 9.95 ? st.toFixed(1) : Math.round(st)));
     }
@@ -188,7 +188,7 @@
     }
     for (let k = 0; k <= OCT; k++) {
       const bx = sx(pos(k * W));
-      el('circle', { cx: bx, cy: yBand, r: 6, fill: C.sticker, stroke: '#7a5c00', 'stroke-width': 0.8 }, band);
+      el('circle', { cx: bx, cy: yBand, r: 6, fill: C.sticker, stroke: '#7c4f0a', 'stroke-width': 0.8 }, band);
       if (!lastLabelX.length || bx - lastLabelX[lastLabelX.length - 1] > 22) {
         el('text', { x: bx, y: yBand - 26 + (k % 2 ? 0 : 0), 'text-anchor': 'middle', 'font-size': 10.5, fill: C.text }, band, 'C' + (k + 1));
         lastLabelX.push(bx);

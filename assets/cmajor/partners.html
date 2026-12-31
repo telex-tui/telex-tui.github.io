@@ -6,9 +6,9 @@
 <title>Following the Partners</title>
 <style>
   :root {
-    --bg: #0d1117; --card: #161b22; --code: #1c2128; --border: #30363d;
-    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --dot: #f2cc60; --half: #bc8cff; --link: #3fb950; --bad: #f85149;
-    --line: #6e7681; --note: #c9d1d9;
+    --bg: #1d2021; --card: #282828; --code: #32302f; --border: #504945;
+    --text: #ebdbb2; --muted: #a89984; --accent: #83a598; --dot: #fabd2f; --half: #d3869b; --link: #b8bb26; --bad: #fb4934;
+    --line: #7c6f64; --note: #d5c4a1;
   }
   html, body { margin: 0; background: transparent; color: var(--text);
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
@@ -165,7 +165,7 @@
       const g = el('g', { style: 'cursor:pointer', role: 'button', 'aria-label': 'Play ' + NAMES[j] }, svg);
       el('circle', { cx: x, cy: y, r: 14, fill: 'transparent' }, g);
       if (isLast) el('circle', { cx: x, cy: y, r: 10.5, fill: 'none', stroke: C.link, 'stroke-width': 2 }, g);
-      el('circle', { cx: x, cy: y, r: j === 0 ? 7 : 5.5, fill: j === 0 ? C.dot : seen ? C.link : C.note, stroke: '#0d1117', 'stroke-width': 1 }, g);
+      el('circle', { cx: x, cy: y, r: j === 0 ? 7 : 5.5, fill: j === 0 ? C.dot : seen ? C.link : C.note, stroke: '#1d2021', 'stroke-width': 1 }, g);
       el('text', { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': seen ? 12.5 : 11.5, 'font-weight': seen ? 700 : 400,
         fill: j === 0 ? C.dot : seen ? C.text : C.muted }, g, NAMES[j]);
       if (marks[j]) {

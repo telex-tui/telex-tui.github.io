@@ -6,10 +6,10 @@
 <title>Harmonic Rain</title>
 <style>
   :root {
-    --bg: #0d1117; --card: #161b22; --code: #1c2128; --border: #30363d;
-    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
-    --sticker: #f2cc60; --band: #d29922; --harm: #3fb950;
-    --g2: #f0883e; --g3: #bc8cff; --g4: #58a6ff; --g8: #8b949e;
+    --bg: #1d2021; --card: #282828; --code: #32302f; --border: #504945;
+    --text: #ebdbb2; --muted: #a89984; --accent: #83a598;
+    --sticker: #fabd2f; --band: #d79921; --harm: #b8bb26;
+    --g2: #fe8019; --g3: #d3869b; --g4: #83a598; --g8: #a89984;
   }
   html, body { margin: 0; background: transparent; color: var(--text);
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
@@ -122,7 +122,7 @@
       const on = sel === j, bflat = square && j === 10;
       const g = el('g', { style: 'cursor:pointer', role: 'button', 'aria-label': 'Piano ' + NAMES[j] }, svg);
       el('circle', { cx: x, cy: y, r: 13, fill: 'transparent' }, g);
-      el('circle', { cx: x, cy: y, r: j === 0 ? 6 : 4.5, fill: j === 0 ? COL.sticker : on ? COL.accent : COL.card || '#161b22', stroke: bflat ? '#f85149' : j === 0 ? '#7a5c00' : on ? COL.accent : COL.text, 'stroke-width': bflat ? 2.2 : 1.2 }, g);
+      el('circle', { cx: x, cy: y, r: j === 0 ? 6 : 4.5, fill: j === 0 ? COL.sticker : on ? COL.accent : COL.card || '#282828', stroke: bflat ? '#fb4934' : j === 0 ? '#7c4f0a' : on ? COL.accent : COL.text, 'stroke-width': bflat ? 2.2 : 1.2 }, g);
       el('text', { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: on ? COL.text : COL.muted, 'font-weight': on ? 600 : 400 }, g, NAMES[j]);
       g.addEventListener('click', () => { sel = j; pluck(C4 * 2 ** (j / 12)); update(); });
     }
@@ -135,7 +135,7 @@
       const rr = R * fall;
       const [x, y] = polar(cx, cy, rr, d), [tx, ty] = polar(cx, cy, R - 15 - (12 + 8 * Math.abs(Math.sin(d * Math.PI / 180))) * (stack - 1), d);
       const g = el('g', { style: 'cursor:pointer', role: 'button', 'aria-label': 'Harmonic ' + n }, svg);
-      el('circle', { cx: x, cy: y, r: 6.5, fill: COL.harm, 'fill-opacity': 0.9, stroke: '#0d1117', 'stroke-width': 1 }, g);
+      el('circle', { cx: x, cy: y, r: 6.5, fill: COL.harm, 'fill-opacity': 0.9, stroke: '#1d2021', 'stroke-width': 1 }, g);
       if (fall > 0.98) el('text', { x: tx, y: ty + 4, 'text-anchor': 'middle', 'font-size': 10.5, fill: COL.harm, 'font-weight': 600 }, g, n);
       g.addEventListener('click', () => { sound([[C4 / 2 * base * n, 0.9]], 1.5); });
     }

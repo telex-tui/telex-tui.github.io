@@ -103,15 +103,19 @@ Code blocks use `<pre><code>` with inline `<span>` classes. All defined in `styl
 
 | Class  | Color       | Use                        |
 |--------|-------------|----------------------------|
-| `.kw`  | purple      | keywords (`pub`, `fn`, `let`, `match`, `unsafe`) |
-| `.ty`  | green       | types (`DataFrame`, `Vec`, `Option`) |
-| `.fn`  | light purple| function names             |
-| `.str` | blue        | string literals            |
-| `.mac` | accent      | macros (`vec!`, `println!`) |
+| `.kw`  | red         | keywords (`pub`, `fn`, `let`, `match`, `unsafe`) |
+| `.ty`  | yellow      | types (`DataFrame`, `Vec`, `Option`) |
+| `.fn`  | aqua        | function names             |
+| `.str` | green       | string literals            |
+| `.mac` | blue        | macros (`vec!`, `println!`) |
 | `.cm`  | muted       | comments and attributes (`// ...`, `#[derive]`) |
-| `.num` | blue        | number literals            |
+| `.num` | purple      | number literals            |
 
 HTML-escape all `<`, `>`, `&` inside code blocks.
+
+## Colours
+
+The whole site uses Gruvbox dark (hard contrast). `style.css` defines the palette in `:root`: links and buttons use `--link` (yellow), while `--accent` (blue), `--purple`, `--orange` and `--green` carry fixed meanings in figures, which some posts refer to by colour name. The SVG figures, the embeds in `assets/` and the challenge pages set their own copies of these hex values, so change them there too.
 
 ASCII diagrams go in bare `<pre>` blocks (no `<code>`). Same escaping rules apply.
 

@@ -1,17 +1,22 @@
-/* Telex TUI - Landing Page & Blog Styles */
+/* Telex TUI - Landing Page & Blog Styles
+   Colours: Gruvbox dark (hard) */
 
 :root {
-  --bg: #0d1117;
-  --bg-card: #161b22;
-  --bg-code: #1c2128;
-  --border: #30363d;
-  --text: #e6edf3;
-  --text-muted: #8b949e;
-  --accent: #58a6ff;
-  --accent-hover: #79b8ff;
-  --green: #3fb950;
-  --orange: #d29922;
-  --purple: #bc8cff;
+  --bg: #1d2021;
+  --bg-card: #282828;
+  --bg-code: #32302f;
+  --border: #504945;
+  --text: #ebdbb2;
+  --text-muted: #a89984;
+  --accent: #83a598;
+  --link: #fabd2f;
+  --link-hover: #fe8019;
+  --red: #fb4934;
+  --yellow: #fabd2f;
+  --aqua: #8ec07c;
+  --green: #b8bb26;
+  --orange: #fe8019;
+  --purple: #d3869b;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
   --max-width: 800px;
@@ -37,13 +42,13 @@ body {
 }
 
 a {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: none;
   transition: color 0.15s;
 }
 
 a:hover {
-  color: var(--accent-hover);
+  color: var(--link-hover);
 }
 
 /* ── Layout ── */
@@ -147,12 +152,12 @@ nav a:hover {
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: var(--link);
   color: var(--bg);
 }
 
 .btn-primary:hover {
-  background: var(--accent-hover);
+  background: var(--link-hover);
   color: var(--bg);
 }
 
@@ -196,13 +201,13 @@ nav a:hover {
 }
 
 /* Syntax highlighting - minimal */
-.kw { color: var(--purple); }       /* keywords */
-.fn { color: #d2a8ff; }             /* function names */
-.str { color: #a5d6ff; }            /* strings */
+.kw { color: var(--red); }          /* keywords */
+.fn { color: var(--aqua); }         /* function names */
+.str { color: var(--green); }       /* strings */
 .mac { color: var(--accent); }      /* macros */
 .cm { color: var(--text-muted); }   /* comments */
-.ty { color: var(--green); }        /* types */
-.num { color: #79c0ff; }            /* numbers */
+.ty { color: var(--yellow); }       /* types */
+.num { color: var(--purple); }      /* numbers */
 .op { color: var(--text-muted); }   /* operators / punctuation */
 
 /* ── Features ── */
@@ -380,7 +385,7 @@ footer a:hover {
 }
 
 .post blockquote {
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--link);
   padding-left: 1rem;
   color: var(--text-muted);
   margin-bottom: 1rem;
@@ -434,7 +439,7 @@ footer a:hover {
 .post .key-addr { color: var(--purple); }
 .post .key-vtable { color: var(--orange); }
 .post .key-code { color: var(--green); }
-.post .key-bad { color: #f85149; }
+.post .key-bad { color: #fb4934; }
 
 .post figcaption code {
   background: var(--bg-code);

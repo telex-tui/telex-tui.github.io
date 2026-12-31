@@ -164,7 +164,7 @@
   function size() { const r = cv.getBoundingClientRect(); cv.width = r.width * devicePixelRatio; cv.height = r.height * devicePixelRatio; }
   function trace(pts, color) {
     g.clearRect(0, 0, cv.width, cv.height);
-    g.strokeStyle = '#30363d'; g.beginPath(); g.moveTo(0, cv.height / 2); g.lineTo(cv.width, cv.height / 2); g.stroke();
+    g.strokeStyle = '#504945'; g.beginPath(); g.moveTo(0, cv.height / 2); g.lineTo(cv.width, cv.height / 2); g.stroke();
     g.strokeStyle = color; g.lineWidth = 2 * devicePixelRatio; g.beginPath();
     pts.forEach((y, i) => { const x = i / (pts.length - 1) * cv.width, yy = cv.height / 2 - y * cv.height * 0.4; i ? g.lineTo(x, yy) : g.moveTo(x, yy); });
     g.stroke();
@@ -178,7 +178,7 @@
         : p.wave === 'sawtooth' ? 1 - 2 * ph
         : 4 * Math.abs(ph - 0.5) - 1);
     }
-    trace(pts, '#8b949e');
+    trace(pts, '#a89984');
   }
   const buf = new Float32Array(2048);
   function live() {
@@ -187,7 +187,7 @@
     let start = 0;
     for (let i = 1; i < 1024; i++) if (buf[i - 1] < 0 && buf[i] >= 0) { start = i; break; }
     const pts = Array.from(buf.subarray(start, start + 1000), v => Math.max(-1.2, Math.min(1.2, v * 2.2)));
-    trace(pts, '#bc8cff');
+    trace(pts, '#d3869b');
     requestAnimationFrame(live);
   }
 

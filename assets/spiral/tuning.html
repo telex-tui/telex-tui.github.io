@@ -6,9 +6,9 @@
 <title>Two Tunings, the Same Octaves</title>
 <style>
   :root {
-    --bg: #0d1117; --card: #161b22; --code: #1c2128; --border: #30363d;
-    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --dot: #f2cc60; --hop: #3fb950; --miss: #f85149;
-    --up: #f0883e; --down: #bc8cff; --line: #6e7681; --note: #c9d1d9;
+    --bg: #1d2021; --card: #282828; --code: #32302f; --border: #504945;
+    --text: #ebdbb2; --muted: #a89984; --accent: #83a598; --dot: #fabd2f; --hop: #b8bb26; --miss: #fb4934;
+    --up: #fe8019; --down: #d3869b; --line: #7c6f64; --note: #d5c4a1;
   }
   html, body { margin: 0; background: transparent; color: var(--text);
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
@@ -184,7 +184,7 @@
       el('line', { x1: cx, y1: cy, x2, y2, stroke: col, 'stroke-width': 1.1, 'stroke-opacity': 0.55 }, svg);
       for (let o = 0; o <= (j === 0 ? LAPS : LAPS - 1); o++) {
         const [x, y] = polar(cx, cy, rad(o, q, R), a);
-        el('circle', { cx: x, cy: y, r: 3.4, fill: col, stroke: '#0d1117', 'stroke-width': 1 }, svg);
+        el('circle', { cx: x, cy: y, r: 3.4, fill: col, stroke: '#1d2021', 'stroke-width': 1 }, svg);
       }
       // names: the chain's spelling near Pythagoras's end, the piano's near the other
       const K = A.c < 0.5 ? oldK[j] : newK[j], nm = A.t < 0.5 ? K.name : PIANO[j];
