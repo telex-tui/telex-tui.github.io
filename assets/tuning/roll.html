@@ -6,9 +6,9 @@
 <title>Roll It Up</title>
 <style>
   :root {
-    --bg: #0d1117; --card: #161b22; --code: #1c2128; --border: #30363d;
-    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
-    --sticker: #f2cc60; --band: #d29922; --note: #c9d1d9; --sel: #58a6ff;
+    --bg: #1d2021; --card: #282828; --code: #32302f; --border: #504945;
+    --text: #ebdbb2; --muted: #a89984; --accent: #83a598;
+    --sticker: #fabd2f; --band: #fe8019; --note: #d5c4a1; --sel: #83a598;
   }
   html, body { margin: 0; background: transparent; color: var(--text);
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
@@ -145,7 +145,7 @@
         const isC = j % 12 === 0, isSel = j === sel && o === 0;
         const g = el('g', { style: 'cursor:pointer', role: 'button', 'aria-label': 'Play ' + NAMES[j] }, svg);
         el('circle', { cx: px, cy: py, r: 14, fill: 'transparent' }, g);
-        el('circle', { cx: px, cy: py, r: isC ? 6.5 : 5, fill: isC ? COL.sticker : isSel ? COL.sel : COL.note, stroke: isSel ? COL.sel : '#0d1117', 'stroke-width': isSel ? 2.5 : 1 }, g);
+        el('circle', { cx: px, cy: py, r: isC ? 6.5 : 5, fill: isC ? COL.sticker : isSel ? COL.sel : COL.note, stroke: isSel ? COL.sel : '#1d2021', 'stroke-width': isSel ? 2.5 : 1 }, g);
         el('text', { x: px + nx * 17, y: py + ny * 17 + 4, 'text-anchor': 'middle', 'font-size': 11.5, fill: isSel ? COL.text : COL.muted, 'font-weight': isSel ? 600 : 400 }, g, NAMES[j] + (o ? '\u2032' : ''));
         g.addEventListener('click', () => { sel = j; pluck(C4 * 2 ** o * ratio(j)); update(); });
       }

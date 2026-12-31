@@ -8,7 +8,7 @@
 <style>
   .tap { font-size: 15px; padding: 10px 26px; border-radius: 8px; border: 1px solid var(--accent);
     background: var(--code); color: var(--text); min-height: 44px; }
-  .tap:active { background: rgba(88,166,255,.18); }
+  .tap:active { background: rgba(131,165,152,.18); }
   #lights circle { transition: fill .06s; }
 </style>
 </head>
@@ -96,7 +96,7 @@
   const W = 600, MID = 300, RANGE = 0.25, SCALE = 250 / RANGE;
   function drawTaps() {
     tapsSvg.innerHTML = '';
-    DAW.svg('rect', { x: MID - 0.04 * SCALE, y: 14, width: 0.08 * SCALE, height: 46, fill: 'rgba(63,185,80,.12)' }, tapsSvg);
+    DAW.svg('rect', { x: MID - 0.04 * SCALE, y: 14, width: 0.08 * SCALE, height: 46, fill: 'rgba(184,187,38,.12)' }, tapsSvg);
     DAW.svg('line', { x1: 50, x2: 550, y1: 37, y2: 37, stroke: 'var(--border)' }, tapsSvg);
     DAW.svg('line', { x1: MID, x2: MID, y1: 10, y2: 64, stroke: 'var(--green)' }, tapsSvg);
     [['early', 50, 'start'], ['on the beat', MID, 'middle'], ['late', 550, 'end']].forEach(([s, x, a]) => {

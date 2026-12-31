@@ -6,9 +6,9 @@
 <title>Harmonics on the Rings</title>
 <style>
   :root {
-    --bg: #0d1117; --card: #161b22; --code: #1c2128; --border: #30363d;
-    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --dot: #f2cc60; --harm: #3fb950; --bad: #f85149;
-    --line: #6e7681;
+    --bg: #1d2021; --card: #282828; --code: #32302f; --border: #504945;
+    --text: #ebdbb2; --muted: #a89984; --accent: #83a598; --dot: #fabd2f; --harm: #b8bb26; --bad: #fb4934;
+    --line: #7c6f64;
   }
   html, body { margin: 0; background: transparent; color: var(--text);
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
@@ -194,7 +194,7 @@
       if (j === 12 && (o < OCT - 1 || s > 0.98)) continue;
       const [px, py, a] = P(o, share(o, keyF(o, j)));
       const nx = Math.sin(a), ny = -Math.cos(a);
-      if (j % 12 === 0) el('circle', { cx: px, cy: py, r: 3.8, fill: C.dot, stroke: '#7a5c00', 'stroke-width': 0.6 }, svg);
+      if (j % 12 === 0) el('circle', { cx: px, cy: py, r: 3.8, fill: C.dot, stroke: '#7c4f0a', 'stroke-width': 0.6 }, svg);
       else el('line', { x1: px - nx * 4, y1: py - ny * 4, x2: px + nx * 4, y2: py + ny * 4, stroke: C.muted, 'stroke-width': 1, 'stroke-opacity': 0.7 }, svg);
     }
     // Labels: each octave's C while the line is flat, the twelve note names on the outer ring once it rolls.
@@ -219,7 +219,7 @@
       const g = el('g', { style: 'cursor:pointer', role: 'button', 'aria-label': 'Play harmonic ' + n }, svg);
       el('circle', { cx: px, cy: py, r: 13, fill: 'transparent' }, g);
       if (isSel) el('circle', { cx: px, cy: py, r: 9.5, fill: 'none', stroke: C.accent, 'stroke-width': 2 }, g);
-      el('circle', { cx: px, cy: py, r: n === N ? 6.5 : 5.5, fill: C.harm, stroke: '#0d1117', 'stroke-width': 1 }, g);
+      el('circle', { cx: px, cy: py, r: n === N ? 6.5 : 5.5, fill: C.harm, stroke: '#1d2021', 'stroke-width': 1 }, g);
       let d = 15, lx, ly;
       for (let tries = 0; tries < 7; tries++) {
         lx = px + nx * d; ly = py + ny * d;

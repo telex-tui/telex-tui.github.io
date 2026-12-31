@@ -29,7 +29,7 @@
     <article class="post">
       <h1>How Polars Works Internally</h1>
       <div class="post-meta">March 2026</div>
-      <p style="background:#2d1a00;border:1px solid #d29922;border-radius:6px;padding:0.6rem 1rem;font-size:0.85rem;color:#d29922;">
+      <p style="background:#3a2410;border:1px solid #fe8019;border-radius:6px;padding:0.6rem 1rem;font-size:0.85rem;color:#fe8019;">
         Draft — work in progress, not for publication.
       </p>
 
@@ -508,10 +508,10 @@ def height(self) -&gt; int:
         pure Rust, without the GIL.
       </p>
 
-      <pre>  <span style="color:#d29922">df.select(pl.col("x").sum())</span>           <span style="color:#8b949e">&lt;─ eager entry point</span>
-  <span style="color:#3fb950">df.lazy().select(...).collect()</span>         <span style="color:#8b949e">&lt;─ lazy entry point</span>
+      <pre>  <span style="color:#fe8019">df.select(pl.col("x").sum())</span>           <span style="color:#a89984">&lt;─ eager entry point</span>
+  <span style="color:#b8bb26">df.lazy().select(...).collect()</span>         <span style="color:#a89984">&lt;─ lazy entry point</span>
     │
-    │  <span style="color:#8b949e">(both paths converge immediately)</span>
+    │  <span style="color:#a89984">(both paths converge immediately)</span>
     ▼
   self.lazy()
     │
@@ -522,8 +522,8 @@ def height(self) -&gt; int:
   .collect(optimizations=...)
     │
     │  THIS IS THE ONLY DIFFERENCE:
-    │  <span style="color:#d29922">eager: _eager()</span>                    <span style="color:#8b949e">&lt;─ limited optimizations</span>
-    │  <span style="color:#3fb950">lazy:  DEFAULT</span>                     <span style="color:#8b949e">&lt;─ full optimizer</span>
+    │  <span style="color:#fe8019">eager: _eager()</span>                    <span style="color:#a89984">&lt;─ limited optimizations</span>
+    │  <span style="color:#b8bb26">lazy:  DEFAULT</span>                     <span style="color:#a89984">&lt;─ full optimizer</span>
     │
     ▼
   with_optimizations(flags)
@@ -534,7 +534,7 @@ def height(self) -&gt; int:
     ▼
   py.enter_polars_df(|| {
     ldf.collect_with_engine(e)
-  })  <span style="color:#8b949e">&lt;─ GIL released here</span></pre>
+  })  <span style="color:#a89984">&lt;─ GIL released here</span></pre>
 
       <p>
         The <code>enter_polars_df</code> helper

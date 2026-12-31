@@ -6,9 +6,9 @@
 <title>Eight out of Twelve</title>
 <style>
   :root {
-    --bg: #0d1117; --card: #161b22; --code: #1c2128; --border: #30363d;
-    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --dot: #f2cc60; --half: #bc8cff; --bad: #f85149;
-    --home: #f2cc60; --below: #f0883e; --above: #58a6ff; --line: #6e7681; --note: #c9d1d9;
+    --bg: #1d2021; --card: #282828; --code: #32302f; --border: #504945;
+    --text: #ebdbb2; --muted: #a89984; --accent: #83a598; --dot: #fabd2f; --half: #d3869b; --bad: #fb4934;
+    --home: #fabd2f; --below: #fe8019; --above: #83a598; --line: #7c6f64; --note: #d5c4a1;
   }
   html, body { margin: 0; background: transparent; color: var(--text);
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
@@ -215,7 +215,7 @@
       const a = angleOf(j), [x, y] = polar(cx, cy, R, a), [lx, ly] = polar(cx, cy, R + 18, a), inSet = U.has(j);
       const g = el('g', { style: 'cursor:pointer', role: 'button', 'aria-label': 'Play ' + NAMES[j] }, svg);
       el('circle', { cx: x, cy: y, r: 14, fill: 'transparent' }, g);
-      el('circle', { cx: x, cy: y, r: inSet ? 6.5 : 4.5, fill: j === 0 ? C.dot : inSet ? C.text : C.note, 'fill-opacity': inSet || j === 0 ? 1 : 0.55, stroke: '#0d1117', 'stroke-width': 1 }, g);
+      el('circle', { cx: x, cy: y, r: inSet ? 6.5 : 4.5, fill: j === 0 ? C.dot : inSet ? C.text : C.note, 'fill-opacity': inSet || j === 0 ? 1 : 0.55, stroke: '#1d2021', 'stroke-width': 1 }, g);
       el('text', { x: lx, y: ly + 4, 'text-anchor': 'middle', 'font-size': inSet ? 12.5 : 11, 'font-weight': inSet ? 700 : 400,
         fill: j === 0 ? C.dot : inSet ? C.text : C.muted }, g, NAMES[j]);
       g.addEventListener('click', () => play([hzOf(j)], 1.6));
