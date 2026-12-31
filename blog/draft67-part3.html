@@ -42,7 +42,7 @@
     best = <span class="fn">longest</span>(&amp;a, &amp;b);
 }
 <span class="mac">println!</span>(<span class="str">"{best}"</span>);</code></pre>
-<p><code>a</code> is clearly the longer one, and <code>a</code> is still alive on the last line. Hold on to your answer.</p>
+<p><code>a</code> is clearly the longer one, and <code>a</code> is still alive on the last line.</p>
 <p>Every example was compiled with rustc 1.100.1, edition 2024. Compiler errors are cut down to their key lines.</p>
 <h2>A lifetime is a promise in a signature</h2>
 <p>A reference must not outlive the thing it points to. Inside one function, the compiler can see everything and work that out by itself. Across a function call it can't, because it checks each function on its own and reads only the <strong>signature</strong> of the ones you call.</p>
@@ -56,7 +56,6 @@
 <pre><code>error[E0106]: missing lifetime specifier
 = help: this function's return type contains a borrowed value, but the signature does not say whether it is borrowed from `a` or `b`</code></pre>
 <p>That help line is the whole subject in one sentence. The compiler isn't asking how long something lives. It's asking <strong>which input</strong> the result came from.</p>
-<blockquote><strong>Say it:</strong> the result borrows from these.</blockquote>
 <h2>2. Only promise what's true</h2>
 <p>If the result only ever comes from one input, say so. This function never returns <code>b</code>, so <code>b</code> doesn't get an <code>'a</code>:</p>
 <pre><code><span class="kw">fn</span> <span class="fn">first_word_if_long</span>&lt;'a&gt;(a: &amp;'a <span class="ty">str</span>, limit: &amp;<span class="ty">str</span>) -&gt; &amp;'a <span class="ty">str</span> {
@@ -110,8 +109,7 @@
     <span class="cm">// same body</span>
 }</code></pre>
 <pre><code>Some("hello") Some("big")</code></pre>
-<p>It's worth remembering, because the version without <code>'a</code> compiles, and the error turns up later, in somebody else's code. If a struct borrows its data and a method gives some of it back, the result usually wants the struct's lifetime, not <code>self</code>'s.</p>
-<blockquote><strong>Say it:</strong> borrowed from what I'm reading, not from me.</blockquote>
+<p>This matters because the version without <code>'a</code> compiles, and the error turns up later, in somebody else's code. If a struct borrows its data and a method gives some of it back, the result usually wants the struct's lifetime, not <code>self</code>'s.</p>
 <h2>5. <code>'static</code> asks for less than it sounds</h2>
 <p>A <code>&amp;'static str</code> is a reference that's good for the whole program, like a string literal. But you'll meet <code>'static</code> more often as a bound, <code>T: 'static</code>, and that means something else: <strong>this type doesn't borrow anything that could go away</strong>. A <code>String</code> passes, because it owns its contents. It can still be dropped whenever you like.</p>
 <pre><code><span class="kw">fn</span> <span class="fn">keep</span>&lt;<span class="ty">T</span>: 'static&gt;(_value: <span class="ty">T</span>) {
@@ -131,7 +129,6 @@ t.<span class="fn">join</span>().<span class="fn">unwrap</span>();</code></pre>
 <pre><code>error[E0373]: closure may outlive the current function, but it borrows `name`, which is owned by the current function
 help: to force the closure to take ownership of `name` (and any other referenced variables), use the `move` keyword</code></pre>
 <p>The fix isn't to make <code>name</code> live forever. It's to stop borrowing it, and <code>move</code> does that. <a href="draft67-part6.html">Part 6</a> looks at <code>move</code> properly.</p>
-<blockquote><strong>Say it:</strong> it doesn't lean on anything that might disappear.</blockquote>
 <h2>Back to the puzzle</h2>
 <p>It doesn't compile:</p>
 <pre><code>best = <span class="fn">longest</span>(&amp;a, &amp;b);</code></pre>

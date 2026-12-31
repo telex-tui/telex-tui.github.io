@@ -31,7 +31,7 @@
       <div class="post-meta">November 2026</div>
       <p class="series-nav">Part 1 of 3 in <a href="#series-index">When Does Your Code Run?</a></p>
       <p class="series-nav">Previous: none | Next: <a href="draft59-part2.html">Part 2: Iterators</a></p>
-<p>Start with a puzzle. Here's a function that announces itself when it runs, and one <code>Option</code> handed to three methods. Before you read on, decide what this program prints.</p>
+<p>Start with a puzzle. Here's a function that announces itself when it runs, and one <code>Option</code> handed to three methods. What does this program print?</p>
 <pre><code><span class="kw">fn</span> <span class="fn">noisy</span>() -&gt; <span class="ty">i32</span> {
     <span class="mac">println!</span>(<span class="str">"called"</span>);
     <span class="num">0</span>
@@ -47,7 +47,7 @@
     });
     <span class="mac">println!</span>(<span class="str">"{x} {y} {z:?}"</span>);
 }</code></pre>
-<p>Hold on to your answer. We'll come back to it at the end.</p>
+<p>The answer is at the end.</p>
 <p>Every example was compiled with rustc 1.97.0, edition 2024. Compiler errors are cut down to their key lines.</p>
 <h2>The question</h2>
 <p>Most <code>Option</code> methods take something from you: a value, or a closure. For each one, it's worth asking: <strong>when does the code I pass in actually run?</strong></p>
@@ -61,7 +61,6 @@
 <pre><code>got a name
 Some("Ada")</code></pre>
 <p><code>is_some</code> only looks. It borrows the <code>Option</code>, answers <code>true</code> or <code>false</code>, and leaves it exactly as it was. That's why <code>name</code> can still be printed on the last line. You haven't passed it any code, so there's nothing of yours to run. <code>is_none</code> asks the opposite question.</p>
-<blockquote><strong>Say it:</strong> is there a value in there?</blockquote>
 <h2>2. <code>map</code>: runs your closure if there's a value, once</h2>
 <pre><code><span class="kw">let</span> name = <span class="ty">Some</span>(<span class="ty">String</span>::<span class="fn">from</span>(<span class="str">"Ada"</span>));
 <span class="kw">let</span> len = name.<span class="fn">map</span>(|s| {
@@ -79,18 +78,15 @@ Some(3)</code></pre>
   |                    ---------------- `name` moved due to this method call
 help: consider calling `.as_ref()` to borrow the value's contents</code></pre>
 <p><code>name.as_ref().map(|s| s.len())</code> gives <code>map</code> a reference to the value instead of the value itself, and <code>name</code> is still there afterwards.</p>
-<blockquote><strong>Say it:</strong> if there's a value, turn it into this.</blockquote>
 <h2>3. <code>unwrap_or</code>: your code ran before the method did</h2>
 <p><code>unwrap_or(x)</code> gives you the value if there is one, or <code>x</code> if there isn't. Now look at what the puzzle passed it: <code>noisy()</code>. That isn't a closure. It's a call, and Rust works out a method's arguments before it calls the method. So <code>noisy()</code> runs first, prints <code>called</code> and returns <code>0</code>, and <code>unwrap_or</code> is handed a plain <code>0</code>. It never sees your code at all.</p>
 <p>The puzzle's line means exactly this:</p>
 <pre><code><span class="kw">let</span> fallback = <span class="fn">noisy</span>();
 <span class="kw">let</span> x = a.<span class="fn">unwrap_or</span>(fallback);</code></pre>
 <p>Written that way, it's obvious that <code>noisy</code> runs whether <code>a</code> is <code>Some</code> or not. <code>unwrap_or</code> doesn't get to decide whether your code runs. By the time it's called, your code already has.</p>
-<blockquote><strong>Say it:</strong> the value, or this one I've already worked out.</blockquote>
 <h2>4. <code>unwrap_or_else</code>: runs your closure if there's no value, once</h2>
 <p><code>unwrap_or_else(f)</code> takes a closure instead of a value, so it does get to decide. It calls <code>f</code> only when the <code>Option</code> is <code>None</code>.</p>
 <p>In the puzzle it was handed <code>noisy</code> without parentheses: the function itself, not a call to it. A function can stand in for any closure with the same signature, so that's the same as <code>unwrap_or_else(|| noisy())</code>.</p>
-<blockquote><strong>Say it:</strong> the value, or work one out if there isn't one.</blockquote>
 <p>There's a cost side to this pair too: you don't want to build a fallback you won't use. <a href="rust-idioms-in-plain-english.html">Rust's _or Methods in Plain English</a> covers that. Side effects tell the same story, and they're easier to see.</p>
 <h2>Back to the puzzle</h2>
 <p>With <code>a = Some(5)</code>, the program prints:</p>
@@ -107,10 +103,10 @@ called
 <div class="figure-scroll">
 <table>
 <thead>
-<tr><th>You write</th><th>Your code runs</th><th>You say</th></tr>
+<tr><th>You write</th><th>Your code runs</th><th>What it does</th></tr>
 </thead>
 <tbody>
-<tr><td><code>a.is_some()</code></td><td>never: there's no code to run</td><td>is there a value in there?</td></tr>
+<tr><td><code>a.is_some()</code></td><td>never: there's no code to run</td><td>tells you whether there's a value</td></tr>
 <tr><td><code>a.map(f)</code></td><td>on <code>Some</code>, once</td><td>if there's a value, turn it into this</td></tr>
 <tr><td><code>a.unwrap_or(x)</code></td><td>before the call, every time</td><td>the value, or this one I've already worked out</td></tr>
 <tr><td><code>a.unwrap_or_else(f)</code></td><td>on <code>None</code>, once</td><td>the value, or work one out if there isn't one</td></tr>

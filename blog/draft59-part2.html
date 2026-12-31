@@ -32,14 +32,14 @@
       <p class="series-nav">Part 2 of 3 in <a href="#series-index">When Does Your Code Run?</a></p>
       <p class="series-nav">Previous: <a href="draft59-part1.html">Part 1: Four Option Methods</a> | Next: <a href="draft59-part3.html">Part 3: Where Does the Error Go?</a></p>
 <p><a href="draft59-part1.html">Part 1</a> asked one question about four <code>Option</code> methods: when does the code you pass in actually run? <code>Option</code>'s <code>map</code> had the simplest answer: straight away, at most once.</p>
-<p>Iterators have a <code>map</code> too. Same name, same question, different answer. Another puzzle first. Decide what this prints:</p>
+<p>Iterators have a <code>map</code> too. Same name, same question, different answer. Another puzzle first. What does this print?</p>
 <pre><code><span class="kw">let</span> v = <span class="mac">vec!</span>[<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>];
 <span class="kw">let</span> big: <span class="ty">Vec</span>&lt;_&gt; = v.<span class="fn">iter</span>()
     .<span class="fn">map</span>(|x| { <span class="mac">println!</span>(<span class="str">"map {x}"</span>); x * <span class="num">10</span> })
     .<span class="fn">filter</span>(|x| { <span class="mac">println!</span>(<span class="str">"filter {x}"</span>); *x &gt; <span class="num">10</span> })
     .<span class="fn">collect</span>();
 <span class="mac">println!</span>(<span class="str">"{big:?}"</span>);</code></pre>
-<p>Hold on to your answer. Section 2 has it.</p>
+<p>The answer is in section 2.</p>
 <p>Every example was compiled with rustc 1.97.0, edition 2024. Compiler errors are cut down to their key lines.</p>
 <h2>1. Nothing runs until something asks</h2>
 <p>Start by taking something away. Here's the same chain without <code>collect</code>:</p>
@@ -59,7 +59,6 @@ map 1
 map 2
 map 3</code></pre>
 <p>The closure was written on the first line, but it ran on the third.</p>
-<blockquote><strong>Say it:</strong> when something asks for an item, run this on it.</blockquote>
 <h2>2. One item at a time, all the way through</h2>
 <p>Here's what the puzzle prints:</p>
 <pre><code>map 1

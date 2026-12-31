@@ -31,20 +31,20 @@
       <div class="post-meta">November 2026</div>
 <p>Rust code is full of angle brackets, and some lines have so many that they're hard to read. Here's one from <a href="draft56-part2.html">Inside an Iterator Chain, part 2</a>:</p>
 <pre><code><span class="kw">impl</span>&lt;<span class="ty">I</span>: <span class="ty">Iterator</span>&lt;<span class="ty">Item</span> = <span class="ty">i32</span>&gt;&gt; <span class="ty">Iterator</span> <span class="kw">for</span> <span class="ty">Plus</span>&lt;<span class="ty">I</span>&gt;</code></pre>
-<p>By the end of this post, you'll be able to read that line out loud as an ordinary English sentence. It takes one rule, and a few phrases for saying each part.</p>
+<p>This post turns that line into an ordinary English sentence. It takes one rule, and a phrase for each part.</p>
 <h2>The rule</h2>
 <p>Angle brackets hold types, the way parentheses hold values. And like parentheses, they do one of two jobs, depending on where they are:</p>
 <ul>
 <li>When you're <strong>defining</strong> something, its angle brackets <strong>name a blank</strong>: a type that will be chosen later.</li>
 <li>When you're <strong>using</strong> something, its angle brackets <strong>fill the blank in</strong>.</li>
 </ul>
-<p>You already know this from functions. <code>fn double(x: i32)</code> defines a function, and its parentheses name a blank for a value, <code>x</code>. <code>double(5)</code> uses the function, and fills the blank in with <code>5</code>. Angle brackets do the same thing for types.</p>
+<p>Functions work the same way. <code>fn double(x: i32)</code> defines a function, and its parentheses name a blank for a value, <code>x</code>. <code>double(5)</code> uses the function, and fills the blank in with <code>5</code>. Angle brackets do the same thing for types.</p>
 <figure>
 <div class="figure-scroll"><img src="../assets/angle-brackets/fig1-blanks.svg" width="800" height="238" alt="A grid with three columns: defining it, which names a blank; using it, which fills the blank in; and what you get. Values row: fn double(x: i32) -&gt; i32 { x * 2 } names a blank, x, in parentheses. double(5) fills it in, and you get 5 * 2. Types row: struct Pair&lt;T&gt; { a: T, b: T } names a blank, T, in angle brackets. Pair&lt;i32&gt; fills it in, and you get { a: i32, b: i32 }."></div>
 <figcaption>Parentheses name and fill blanks for values. Angle brackets do the same for types.</figcaption>
 </figure>
 <div class="note">Colours in these pictures: <span class="key-vtable">orange</span> brackets name a blank, <span class="key-data">blue</span> brackets fill one in, and <span class="key-code">green</span> marks a requirement, which section 5 explains.</div>
-<p>The rest of this post takes the cases one at a time. Each one ends with a way to say the code in plain English, and by section 9 those phrases add up to a sentence for the line above.</p>
+<p>The rest of this post takes the cases one at a time. Section 9 puts them together to read the line above.</p>
 <p>Every example was compiled with rustc 1.97.0, edition 2024. Compiler errors are cut down to their key lines.</p>
 <h2>1. Defining a struct: the brackets name a blank</h2>
 <pre><code><span class="kw">struct</span> <span class="ty">Pair</span>&lt;<span class="ty">T</span>&gt; {
@@ -52,7 +52,6 @@
     b: <span class="ty">T</span>,
 }</code></pre>
 <p>This defines <code>Pair</code>, so <code>&lt;T&gt;</code> names a blank. <code>T</code> stands for a type that hasn't been chosen yet. Inside the struct, <code>T</code> can go anywhere a type can, so here it's the type of both fields.</p>
-<blockquote><strong>Say it:</strong> for any type T, a Pair holds two Ts, a and b.</blockquote>
 <p><code>T</code> isn't a keyword. It's a name you make up, the way you make up <code>x</code> for a function's parameter. One capital letter is the custom, but <code>struct Pair&lt;Element&gt;</code> works just as well.</p>
 <p>Leave the brackets off, and <code>T</code> is a name nobody has defined. The compiler even suggests the fix:</p>
 <pre><code><span class="kw">struct</span> <span class="ty">Pair</span> {
@@ -68,7 +67,6 @@ help: you might be missing a type parameter
 <h2>2. Using a type: the brackets fill the blank in</h2>
 <pre><code><span class="kw">let</span> p: <span class="ty">Pair</span>&lt;<span class="ty">i32</span>&gt; = <span class="ty">Pair</span> { a: <span class="num">1</span>, b: <span class="num">2</span> };</code></pre>
 <p>This line uses <code>Pair</code> instead of defining it, so <code>&lt;i32&gt;</code> fills the blank in. Every <code>T</code> in the struct becomes <code>i32</code>.</p>
-<blockquote><strong>Say it:</strong> p is a Pair of i32.</blockquote>
 <p><code>Pair&lt;i32&gt;</code> is a complete type. <code>Pair</code> on its own isn't, because it still has a blank. Write <code>let p: Pair</code> and the compiler reports "missing generics for struct <code>Pair</code>". If you want the compiler to fill the blank for you, write <code>Pair&lt;_&gt;</code>. The underscore means "work this one out". You'll often see it as <code>Vec&lt;_&gt;</code>, when an iterator is collected into a vector.</p>
 <p>The <code>Pair { a: 1, b: 2 }</code> on the right has no brackets at all. When you build a value, the compiler can usually work the blank out from what you put in.</p>
 <p>Rust's own word for a blank is a <em>generic parameter</em>, and for what fills it, a <em>generic argument</em>. They're worth knowing, because error messages use them. They're the same words as for functions: in <code>fn double(x: i32)</code>, <code>x</code> is a parameter, and in <code>double(5)</code>, <code>5</code> is an argument.</p>
@@ -77,13 +75,11 @@ help: you might be missing a type parameter
     pair.a
 }</code></pre>
 <p>This defines <code>first</code>, so <code>&lt;T&gt;</code> names a blank, for this function only. Then <code>Pair&lt;T&gt;</code> uses <code>Pair</code>, and fills its blank with this function's <code>T</code>.</p>
-<blockquote><strong>Say it:</strong> for any type T, first takes a Pair of T and returns a T.</blockquote>
-<p>"For any type T" is how naming brackets sound out loud. It means the function works the same way whatever type ends up in the blank.</p>
+<p>In plain English, <code>&lt;T&gt;</code> after a function's name means "for any type T": the function works the same way whatever type ends up in the blank.</p>
 <p>Calling <code>first</code> uses it, so brackets there would fill its blank in. You usually don't need them, because the compiler fills <code>T</code> in from the argument:</p>
 <pre><code><span class="kw">let</span> n = <span class="fn">first</span>(p); <span class="cm">// T is i32, because p is a Pair&lt;i32&gt;</span></code></pre>
 <p>Sometimes the compiler can't tell, and you have to fill the blank in yourself. Then the brackets go after a <code>::</code>:</p>
 <pre><code><span class="kw">let</span> n = <span class="str">"42"</span>.<span class="fn">parse</span>::&lt;<span class="ty">i32</span>&gt;().<span class="fn">unwrap</span>();</code></pre>
-<blockquote><strong>Say it:</strong> n is "42", parsed as an i32.</blockquote>
 <p><code>parse</code> turns text into a value, and its blank is the type of value you want. Nothing in <code>"42"</code> says which type that is, so if you leave the brackets out, the compiler stops with "type annotations needed".</p>
 <p>This <code>::&lt;&gt;</code> is nicknamed the turbofish. The <code>::</code> is there because without it, Rust reads <code>parse&lt;i32&gt;()</code> as two comparisons, <code>parse &lt; i32</code> and <code>&gt; ()</code>. The compiler says "comparison operators cannot be chained", and suggests adding the <code>::</code>.</p>
 <h2>4. An <code>impl</code> line usually does both</h2>
@@ -93,7 +89,6 @@ help: you might be missing a type parameter
     }
 }</code></pre>
 <p>This line often trips people up. An <code>impl</code> block defines something, a set of methods, so it can name blanks. But it has no name of its own to hang the brackets on, so they go straight after the keyword: <code>impl&lt;T&gt;</code>. Then <code>Pair&lt;T&gt;</code> uses <code>Pair</code>, and fills its blank with that <code>T</code>.</p>
-<blockquote><strong>Say it:</strong> for any type T, here are methods for a Pair of T.</blockquote>
 <p>So yes, <code>T</code> appears twice, and each one has its own job. The first names the blank. The second uses it to fill in <code>Pair</code>'s blank. Neither is the <code>T</code> from <code>struct Pair&lt;T&gt;</code>: that name belongs to the struct's definition, and an impl never writes it. That's why an impl can pick any name it likes. <code>impl&lt;U&gt; Pair&lt;U&gt;</code> means exactly the same.</p>
 <p>Leave out the first <code>&lt;T&gt;</code>, and the second is a name nobody has defined, just as in section 1:</p>
 <pre><code>error[E0425]: cannot find type `T` in this scope
@@ -108,9 +103,8 @@ help: you might be missing a type parameter
     }
 }</code></pre>
 <p>There are no brackets after <code>impl</code>, because there's no new blank.</p>
-<blockquote><strong>Say it:</strong> here are methods for a Pair of i32 only.</blockquote>
 <p>That's useful when a method only makes sense for some types. <code>add_up</code> needs numbers, so it exists on <code>Pair&lt;i32&gt;</code> and nowhere else. Call it on a pair of <code>&amp;str</code>s, and the compiler points out that "the method was found for <code>Pair&lt;i32&gt;</code>".</p>
-<p>Here's every line so far, marked up and said out loud:</p>
+<p>Here's every line so far, in plain English:</p>
 <figure>
 <div class="figure-scroll"><img src="../assets/angle-brackets/fig2-every-line-so-far.svg" width="800" height="380" alt="Five lines of Rust, each with a plain-English reading. struct Pair&lt;T&gt; { a: T, b: T }: for any type T, a Pair holds two Ts, a and b. let p: Pair&lt;i32&gt;: p is a Pair of i32. fn first&lt;T&gt;(pair: Pair&lt;T&gt;) -&gt; T: for any type T, first takes a Pair of T and returns a T. impl&lt;T&gt; Pair&lt;T&gt;: for any type T, here are methods for a Pair of T. impl Pair&lt;i32&gt;: here are methods for a Pair of i32 only. Naming brackets are boxed in orange and filling brackets in blue. In the function and the first impl, an arrow labelled same T runs from the naming brackets to Pair&#x27;s brackets."></div>
 <figcaption>Orange brackets are said "for any type T". Blue brackets are said "of". The arrows show the <code>T</code> named in orange filling <code>Pair</code>'s blank.</figcaption>
@@ -123,7 +117,6 @@ help: you might be missing a type parameter
 }</code></pre>
 <p><code>&lt;T: Display&gt;</code> still names the blank <code>T</code>. The colon adds a requirement: whatever fills <code>T</code> must implement <code>Display</code>, the trait <code>format!</code> uses for <code>{}</code>. That's what lets the body print <code>pair.a</code> and <code>pair.b</code>.</p>
 <p>It's the same colon as in <code>x: i32</code>. There, it says what kind of value can fill <code>x</code>. Here, it says what kind of type can fill <code>T</code>.</p>
-<blockquote><strong>Say it:</strong> for any type T that implements Display, show takes a Pair of T and returns a String.</blockquote>
 <p>Without the requirement, <code>T</code> could be any type at all, including types that can't be printed. So the compiler won't let the body print it:</p>
 <pre><code>error[E0277]: `T` doesn't implement `std::fmt::Display`</code></pre>
 <p>Rust calls a requirement like this a <em>trait bound</em>. When an error says something is "required by a bound", this is what it's talking about.</p>
@@ -135,12 +128,10 @@ help: you might be missing a type parameter
 {
     <span class="mac">format!</span>(<span class="str">"{} and {}"</span>, pair.a, pair.b)
 }</code></pre>
-<blockquote><strong>Say it:</strong> for any type T, show takes a Pair of T and returns a String, where T implements Display.</blockquote>
 <p>Or you can make the blank and state the requirement in one go, right inside the argument:</p>
 <pre><code><span class="kw">fn</span> <span class="fn">show</span>(pair: <span class="ty">Pair</span>&lt;<span class="kw">impl</span> <span class="ty">Display</span>&gt;) -&gt; <span class="ty">String</span> {
     <span class="mac">format!</span>(<span class="str">"{} and {}"</span>, pair.a, pair.b)
 }</code></pre>
-<blockquote><strong>Say it:</strong> show takes a Pair of some type that implements Display, and returns a String.</blockquote>
 <p>Side by side:</p>
 <figure>
 <div class="figure-scroll"><img src="../assets/angle-brackets/fig3-three-places.svg" width="800" height="320" alt="Three versions of fn show, each requiring its type to implement Display. In the brackets: fn show&lt;T: Display&gt;(pair: Pair&lt;T&gt;) -&gt; String, read as: for any type T that implements Display, show takes a Pair of T and returns a String. In a where clause: fn show&lt;T&gt;(pair: Pair&lt;T&gt;) -&gt; String where T: Display, read as: for any type T, show takes a Pair of T and returns a String, where T implements Display. In the argument: fn show(pair: Pair&lt;impl Display&gt;) -&gt; String, read as: show takes a Pair of some type that implements Display, and returns a String. The requirement has a dashed green outline in all three; only the first two have orange naming brackets."></div>
@@ -155,7 +146,6 @@ help: you might be missing a type parameter
 {
     <span class="ty">i64</span>::<span class="fn">from</span>(x)
 }</code></pre>
-<blockquote><strong>Say it:</strong> for any type T, widen takes a T and returns an i64, where an i64 can be made from a T.</blockquote>
 <p>The requirement is on <code>i64</code>, not on <code>T</code>. Brackets can only hold requirements on the blank they name, so only a <code>where</code> clause can say this.</p>
 <p><strong><code>impl Display</code></strong> is the shortest of all, but it makes a blank without giving it a name. With no name, there's nothing for a turbofish to fill in. Try <code>show::&lt;i32&gt;(p)</code>, and the compiler says the function has no blanks to fill:</p>
 <pre><code>error[E0107]: function takes 0 generic arguments but 1 generic argument was supplied
@@ -174,7 +164,6 @@ help: you might be missing a type parameter
         <span class="mac">format!</span>(<span class="str">"{} and {}"</span>, <span class="kw">self</span>.a, <span class="kw">self</span>.b)
     }
 }</code></pre>
-<blockquote><strong>Say it:</strong> for any type T, here are methods for a Pair of T. render only works where T implements Display.</blockquote>
 <p>Take <code>struct Thing;</code>, a type that doesn't implement <code>Display</code>. A <code>Pair&lt;Thing&gt;</code> can still <code>swap</code>. Only <code>render</code> is ruled out:</p>
 <pre><code>error[E0277]: `Thing` doesn't implement `std::fmt::Display`
 note: required by a bound in `Pair::&lt;T&gt;::render`</code></pre>
@@ -193,7 +182,6 @@ note: required by a bound in `Pair::&lt;T&gt;::render`</code></pre>
     items.<span class="fn">sum</span>()
 }</code></pre>
 <p>The outer brackets name the blank <code>I</code>, with a requirement. The requirement uses <code>Iterator</code>, and the inner brackets fill in its <code>Item</code> blank with <code>i32</code>.</p>
-<blockquote><strong>Say it:</strong> for any type I that's an iterator of i32, total takes an I and returns an i32.</blockquote>
 <p>Writing <code>Item = i32</code> here doesn't set anyone's <code>Item</code>. Each iterator still sets its own. What it does is narrow the requirement: only iterators whose items are <code>i32</code>s qualify. Pass one that hands out <code>u8</code>s, and the compiler says it "expected <code>IntoIter&lt;u8&gt;</code> to be an iterator that yields <code>i32</code>, but it yields <code>u8</code>".</p>
 <p>Leave out the name, as if <code>Iterator</code> had a blank in its brackets, and the compiler points you to the fix:</p>
 <pre><code>error[E0107]: trait takes 0 generic arguments but 1 generic argument was supplied
@@ -229,7 +217,6 @@ help: replace the generic bound with the associated type
 <li><code>Iterator&lt;Item = i32&gt;</code> fills in <code>Iterator</code>'s <code>Item</code> blank by name: "of i32" (section 8).</li>
 <li><code>Iterator for Plus&lt;I&gt;</code> says which trait this impl is for, and which type gets it. The <code>&lt;I&gt;</code> fills <code>Plus</code>'s blank with the <code>I</code> named at the start: "a Plus of I" (section 4).</li>
 </ul>
-<blockquote><strong>Say it:</strong> for any type I that's an iterator of i32, here's how a Plus of I is an iterator.</blockquote>
 <p>The second <code>Iterator</code> has no brackets. It has no blanks in brackets to fill, and its <code>Item</code> blank can't be filled on this line, because the impl fills it inside the block. Write <code>Iterator&lt;Item = i32&gt; for Plus&lt;I&gt;</code>, and the compiler says associated item constraints "are not allowed here".</p>
 <p>As with functions, the requirement can move to a <code>where</code> clause, the way part 2 wrote its <code>Apply</code> impl. Then the brackets after <code>impl</code> only name the blank:</p>
 <pre><code><span class="kw">impl</span>&lt;<span class="ty">I</span>&gt; <span class="ty">Iterator</span> <span class="kw">for</span> <span class="ty">Plus</span>&lt;<span class="ty">I</span>&gt;
@@ -238,13 +225,12 @@ help: replace the generic bound with the associated type
 {
     <span class="cm">// the same body as before</span>
 }</code></pre>
-<blockquote><strong>Say it:</strong> for any type I, here's how a Plus of I is an iterator, where I is an iterator of i32.</blockquote>
 <h2>Cheat sheet</h2>
 <p>Every phrase from this post in one place:</p>
 <div class="figure-scroll">
 <table>
 <thead>
-<tr><th>You see</th><th>You say</th></tr>
+<tr><th>Code</th><th>In plain English</th></tr>
 </thead>
 <tbody>
 <tr><td><code>struct Pair&lt;T&gt;</code></td><td>for any type T, a Pair …</td></tr>

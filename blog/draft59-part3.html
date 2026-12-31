@@ -46,7 +46,7 @@
     <span class="kw">let</span> r = <span class="fn">parse</span>(s).<span class="fn">and_then</span>(half).<span class="fn">map</span>(|n| n * <span class="num">10</span>);
     <span class="mac">println!</span>(<span class="str">"{r:?}"</span>);
 }</code></pre>
-<p>Hold on to your answer. Section 1 has it.</p>
+<p>The answer is in section 1.</p>
 <p>Every example was compiled with rustc 1.97.0, edition 2024. Compiler errors are cut down to their key lines.</p>
 <h2>1. An error skips every step that's waiting for <code>Ok</code></h2>
 <pre><code>halving 8
@@ -58,13 +58,11 @@ Err("\"x\": invalid digit found in string")</code></pre>
 <p><code>"7"</code> parses fine, so <code>half</code> runs, and it fails. From then on, the <code>Result</code> is <code>Err("7 is odd")</code>. <code>map</code> sees the <code>Err</code>, doesn't call its closure, and passes the error on unchanged.</p>
 <p><code>"x"</code> fails at the first step, and there's no <code>halving</code> line. <code>and_then</code> only calls <code>half</code> on <code>Ok</code>, and <code>map</code> only calls its closure on <code>Ok</code>, so the error skips both and comes out the far end exactly as <code>parse</code> made it.</p>
 <p>So the first place an error can go is past every step that's waiting for an <code>Ok</code>, untouched. It's the same rule as part 1's <code>map</code> on <code>None</code>. The only difference is that <code>Err</code> has something inside to carry along.</p>
-<blockquote><strong>Say it:</strong> if it worked, do this next. If it didn't, pass the error on.</blockquote>
 <h2>2. <code>map_err</code>: the one step that runs on <code>Err</code></h2>
 <p><code>map_err</code> is <code>map</code>'s mirror image. It runs your closure on the error, and leaves an <code>Ok</code> alone. <code>parse</code> already uses it. Here's what <code>str::parse</code> gives you without it, next to what <code>parse</code> returns:</p>
 <pre><code>Err(ParseIntError { kind: InvalidDigit })
 Err("\"x\": invalid digit found in string")</code></pre>
 <p>The first error says what went wrong, but not which input it went wrong on. <code>map_err</code> swaps it for one that names the input. It can also change the error's type, here from <code>ParseIntError</code> to <code>String</code>, and section 3 shows why that matters.</p>
-<blockquote><strong>Say it:</strong> if it failed, change the error into this.</blockquote>
 <h2>3. <code>and_then</code>: a next step that can fail too</h2>
 <p>Why <code>and_then(half)</code> and not <code>map(half)</code>? Try it:</p>
 <pre><code><span class="kw">let</span> nested = <span class="fn">parse</span>(<span class="str">"8"</span>).<span class="fn">map</span>(half);
@@ -80,7 +78,6 @@ Ok(Ok(4))</code></pre>
 <span class="kw">let</span> r = <span class="fn">parse_raw</span>(<span class="str">"8"</span>).<span class="fn">and_then</span>(half);</code></pre>
 <pre><code>error[E0271]: expected `half` to return `Result&lt;_, ParseIntError&gt;`, but it returns `Result&lt;i32, String&gt;`</code></pre>
 <p>A <code>Result</code> has one error type, and <code>and_then</code> won't change it for you. That's the job <code>map_err</code> did inside <code>parse</code>: it made the error a <code>String</code>, like <code>half</code>'s, before the two ever met.</p>
-<blockquote><strong>Say it:</strong> if it worked, try this next, and keep whichever error comes first.</blockquote>
 <h2>4. <code>ok()</code> and <code>err()</code>: keeping one side</h2>
 <p>Sometimes you don't want the error at all. <code>ok()</code> turns a <code>Result</code> into an <code>Option</code>: <code>Ok(v)</code> becomes <code>Some(v)</code>, and an <code>Err</code> becomes <code>None</code>. <code>err()</code> keeps the other side. With <code>filter_map</code>, that splits a list in two:</p>
 <pre><code><span class="kw">let</span> inputs = [<span class="str">"8"</span>, <span class="str">"x"</span>, <span class="str">"4"</span>, <span class="str">"y"</span>];
@@ -89,7 +86,6 @@ Ok(Ok(4))</code></pre>
 <pre><code>[8, 4]
 ["\"x\": invalid digit found in string", "\"y\": invalid digit found in string"]</code></pre>
 <p>So with <code>ok()</code>, the error goes nowhere. It's dropped, and nothing tells you it existed. That's exactly right when a bad input just means "skip it". It's a bug when you needed to know why.</p>
-<blockquote><strong>Say it:</strong> the value if it worked, and never mind why if it didn't.</blockquote>
 <h2>5. <code>ok_or</code>: an <code>Option</code> that needs an error</h2>
 <p>Going the other way, from <code>Option</code> to <code>Result</code>, there's no error to carry, because <code>None</code> doesn't say why. So you supply one:</p>
 <pre><code><span class="kw">let</span> v: <span class="ty">Vec</span>&lt;<span class="ty">i32</span>&gt; = <span class="mac">vec!</span>[];
@@ -98,7 +94,6 @@ Ok(Ok(4))</code></pre>
 <pre><code>Err("empty list")</code></pre>
 <p>On <code>vec![3, 4]</code>, the same line gives <code>Ok(3)</code>, and <code>"empty list"</code> is never used.</p>
 <p>Part 1's rule applies here unchanged. <code>ok_or</code>'s argument is worked out before the call, every time. <code>ok_or_else</code> takes a closure, and runs it only on <code>None</code>. If building the error costs something, like a <code>format!</code>, give <code>ok_or_else</code> a closure that builds it.</p>
-<blockquote><strong>Say it:</strong> the value if there is one, or fail with this.</blockquote>
 <h2>6. <code>?</code>: the error goes up</h2>
 <p>Here's the puzzle's chain again, written with <code>?</code>:</p>
 <pre><code><span class="kw">fn</span> <span class="fn">half_of</span>(s: &amp;<span class="ty">str</span>) -&gt; <span class="ty">Result</span>&lt;<span class="ty">i32</span>, <span class="ty">String</span>&gt; {
@@ -108,7 +103,6 @@ Ok(Ok(4))</code></pre>
 }</code></pre>
 <p>It prints exactly what the puzzle printed, <code>halving</code> lines included. <code>?</code> asks the same question as <code>and_then</code>: did that work? If so, you get the value and the next line runs. If not, the function returns the error right there, and nothing after it runs.</p>
 <p>So with <code>?</code>, the error goes up, to whoever called you. It's how most Rust code passes errors along. <code>?</code> is also a little more forgiving than <code>and_then</code>. On the way out, it converts the error with <code>From</code>, so it can turn a <code>ParseIntError</code> into your own error type for you. <a href="rust-patterns-from-into.html">Rust Patterns #2</a> and <a href="rust-patterns-error-handling.html">#3</a> pick up from there.</p>
-<blockquote><strong>Say it:</strong> if it worked, carry on. If it didn't, hand the error back to my caller.</blockquote>
 <h2>Cheat sheet</h2>
 <div class="figure-scroll">
 <table>
