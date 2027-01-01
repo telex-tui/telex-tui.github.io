@@ -169,7 +169,7 @@
   const rowY = off => HY + (12 - off) * RH;
   const colX = s => LX + s * CW;
 
-  let gridHead, staveHead, gridNotes = [], outlines = [], gridRows = [];
+  let gridHead, staveHead, gridNotes = [], outlines = [], gridRows = [], arrows = [];
   // Redrawing replaces the playhead, so carry its place over.
   const keepHead = (old, el) => { if (old && clock.running) ['x', 'visibility'].forEach(a => el.setAttribute(a, old.getAttribute(a))); return el; };
   const inOrder = () => state.notes.slice().sort((a, b) => a.step - b.step);
@@ -178,13 +178,18 @@
     const H = HY + 13 * RH;
     grid.innerHTML = ''; grid.setAttribute('viewBox', '0 0 ' + W + ' ' + H); grid.style.height = H + 'px';
     for (let i = 0; i < 16; i += 4) S('text', { x: colX(i) + 3, y: 14, 'font-size': 11, fill: 'var(--text)' }).textContent = (W < 480 ? '' : 'Beat ') + (i / 4 + 1);
-    gridRows = [];
+    gridRows = []; arrows = [];
     for (let off = 12; off >= 0; off--) {
       const n = spell(off), y = rowY(off), row = { inScale: n.inScale, parts: [] };
       // Each part of a row that changes colour, with its colours outside and inside the scale
       const part = (el, out, into) => { el.setAttribute('fill', n.inScale ? into : out); row.parts.push({ el, out, into }); return el; };
       gridRows.push(row);
       part(S('text', { x: 8, y: y + 15, 'font-size': 12.5 }), 'var(--muted)', 'var(--text)').textContent = n.name;
+      // Melodic minor has two sixths and two sevenths: the raised ones go up, the others come down
+      if (state.mode === 'minor' && state.kind === 'melodic' && off >= 8 && off <= 11) {
+        const arrow = S('text', { x: LX - 14, y: y + 15, 'text-anchor': 'end', 'font-size': 13, fill: 'var(--text)' });
+        arrow.textContent = off % 2 ? '↑' : '↓'; arrows.push(arrow);
+      }
       for (let i = 0; i < 16; i++) part(S('rect', { x: colX(i), y, width: CW - 1, height: RH - 1 }), '#1d2021', i >> 2 & 1 ? '#3c3836' : 'var(--code)');
     }
     for (let i = 0; i <= 16; i += 4) S('line', { x1: colX(i) - 0.5, x2: colX(i) - 0.5, y1: HY, y2: H, stroke: 'var(--muted)' });
@@ -365,7 +370,7 @@
   function draw(glide) {
     cancelAnimationFrame(frame);
     const ys = els => els.map(el => +el.getAttribute('y'));
-    const was = shown, rowsWere = ys(gridNotes), outlinesWere = ys(outlines), shadeWas = gridRows.map(r => r.inScale);
+    const was = shown, rowsWere = ys(gridNotes), outlinesWere = ys(outlines), arrowsWere = arrows.length, shadeWas = gridRows.map(r => r.inScale);
     setKey(); drawGrid();
     const L = layout(), rows = ys(gridNotes), outlineRows = ys(outlines);
     const moving = glide && !still.matches && was && was.W === W;
@@ -377,6 +382,7 @@
     gridRows.forEach((row, i) => {
       if (row.inScale !== shadeWas[i]) row.parts.forEach(p => p.el.animate([{ fill: shadeWas[i] ? p.into : p.out }, { fill: row.inScale ? p.into : p.out }], { duration: GLIDE, easing: 'ease-in-out' }));
     });
+    if (!arrowsWere) arrows.forEach(a => a.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GLIDE, easing: 'ease-in-out' }));
     const t0 = performance.now();
     const tick = now => {
       const t = Math.max(0, Math.min(1, (now - t0) / GLIDE)), e = t * t * (3 - 2 * t);
