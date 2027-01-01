@@ -12,6 +12,9 @@
   #keys .chip { width: 38px; padding: 3px 0; }
   .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; min-height: 32px; }
   .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--orange); }
+  .check { margin-right: 10px; }
+  .check.extra { font-size: 13px; color: var(--muted); }
+  .check.extra input { width: 15px; height: 15px; accent-color: var(--accent); }
   .ink { fill: var(--text); } .mark { fill: var(--orange); } .cancel { fill: var(--accent); } .soft { fill: var(--muted); }
   .readout { min-height: 104px; }   /* room for the longest text, so the list below stays put */
   @media (max-width: 480px) { .readout { min-height: 164px; } }
@@ -50,16 +53,18 @@
   <svg id="grid" role="img" aria-label="Note grid: one octave of the key up the side, sixteen steps across. Click to add a note, drag right to lengthen it, click a note to remove it"></svg>
   <div class="row">
     <label class="check"><input type="checkbox" id="useSig"> Use a key signature</label>
+    <label class="check extra"><input type="checkbox" id="lengths"> Show note lengths</label>
+    <label class="check extra"><input type="checkbox" id="time"> Show time signature</label>
   </div>
   <svg id="stave" role="img"></svg>
   <div class="readout" aria-live="polite"><p id="keyText"></p><p id="noteText"></p></div>
   <fieldset class="goals">
     <legend>Try this</legend>
-    <div class="goal" id="g1"><span class="mark">○</span><span>Tick the box and watch where the marks go.</span></div>
-    <div class="goal" id="g2"><span class="mark">○</span><span>With the box ticked, add a note that still gets its own mark.</span></div>
+    <div class="goal" id="g1"><span class="mark">○</span><span>Tick <b>Use a key signature</b> and watch where the marks go.</span></div>
+    <div class="goal" id="g2"><span class="mark">○</span><span>Keep the signature on, and add a note that still gets its own mark.</span></div>
     <div class="goal" id="g3"><span class="mark">○</span><span>Find a key that uses flats.</span></div>
     <div class="goal" id="g4"><span class="mark">○</span><span>C major has no sharps or flats. Find the minor key that has none either.</span></div>
-    <div class="goal" id="g5"><span class="mark">○</span><span>With the box ticked, play a harmonic minor scale. One note keeps its mark.</span></div>
+    <div class="goal" id="g5"><span class="mark">○</span><span>Keep the signature on, and choose a harmonic minor scale. One note keeps its mark.</span></div>
   </fieldset>
 </div>
 <script src="../learn-daw/daw.js"></script>
@@ -121,7 +126,7 @@
     return minor ? fitMinor(notes, state.kind) : notes;
   }
   // from: the starting tune, until you edit it. down: the last scale chosen was the falling one.
-  let state = { fifths: 2, mode: 'major', kind: 'natural', useSig: false, from: 'scale', down: false, notes: [] };
+  let state = { fifths: 2, mode: 'major', kind: 'natural', useSig: false, lengths: false, time: false, from: 'scale', down: false, notes: [] };
   state.notes = notesFrom('scale');
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -161,7 +166,7 @@
   // ── Layout, in pixels, shared so that each note sits under its step ──
   const RH = 22, HY = 20;
   let W = 0, LX, CW, SP;
-  const measure = () => { SP = Math.max(6, Math.min(10, W / 68)); LX = Math.round(12 * SP); CW = (W - LX - 1) / 16; };
+  const measure = () => { SP = Math.max(6, Math.min(10, W / 68)); LX = Math.round(12.5 * SP); CW = (W - LX - 1) / 16; };
   const rowY = off => HY + (12 - off) * RH;
   const colX = s => LX + s * CW;
 
@@ -213,12 +218,12 @@
       const ps = split(n.step, n.len).map(p => ({ ...p, d: s.d, hy: y(s.d), cls: s.alter ? 'mark' : 'ink', x: colX(p.step) + CW / 2 }));
       // A mark is needed when the note differs from the signature, or from an earlier mark on its line.
       if (s.alter !== given || (earlier !== undefined && earlier !== s.alter)) {
-        const x = ps[0].x - (ps[0].v === 16 ? 2.1 : 1.85) * SP + (s.alter ? 0 : 0.2 * SP);
+        const x = ps[0].x - (state.lengths && ps[0].v === 16 ? 2.1 : 1.85) * SP + (s.alter ? 0 : 0.2 * SP);
         marks.push({ x, y: y(s.d), piece: pieces.length, step: n.step, letter: s.letter, alter: s.alter, inKey: s.inKey });
         seen[s.d] = s.alter;
       }
       said.push(s.name);
-      ps.forEach((p, i) => { p.tie = i < ps.length - 1; pieces.push(p); });
+      ps.forEach((p, i) => { p.tie = i < ps.length - 1; p.first = !i; pieces.push(p); });
     });
     if (at < 16) rest(at, 16);
 
@@ -268,7 +273,10 @@
     });
     if (!state.useSig && K.sig.length) S('rect', { x: sigX - 0.3 * SP, y: y(40.4), width: K.sig.length * gap + 0.6 * SP, height: 6.4 * SP, rx: 4, fill: 'none', stroke: 'var(--orange)', 'stroke-dasharray': '3 4', opacity: 0.7 });
 
-    L.rests.forEach(r => {
+    // Always in the same place, clear of the longest key signature, so nothing moves when it appears
+    if (state.time) [36, 32].forEach(d => glyph('four', 9.75 * SP, y(d)));
+
+    if (state.lengths) L.rests.forEach(r => {
       const x = r.v === 16 ? (LX + W) / 2 : colX(r.step) + CW / 2;
       glyph({ 16: 'r1', 8: 'r2', 4: 'r4', 2: 'r8', 1: 'r16' }[r.v], x - 0.55 * SP, y(r.v === 16 ? 36 : 34), 'soft');
     });
@@ -287,9 +295,11 @@
     L.groups.forEach(ids => {
       const g = ids.map(i => now[i]), first = g[0], last = g[g.length - 1], sx = p => p.x + p.ox;
       g.forEach((p, i) => {
+        if (!state.lengths && !p.first) return;   // the rest of a tied note
         const ledger = d => line(p.x - 0.95 * SP, y(d), p.x + 0.95 * SP, y(d), 1.2, 'var(--muted)');
         for (let d = 28; y(d) <= p.hy + 0.01; d -= 2) ledger(d);
         for (let d = 40; y(d) >= p.hy - 0.01; d += 2) ledger(d);
+        if (!state.lengths) { glyph('black', p.x - 0.59 * SP, p.hy, p.cls); return; }
         glyph(p.v === 16 ? 'whole' : p.v >= 8 ? 'half' : 'black', p.x - (p.v === 16 ? 0.84 : 0.59) * SP, p.hy, p.cls);
         if (p.v % 3 === 0) S('circle', { cx: p.x + 1.05 * SP, cy: p.hy - (p.d % 2 ? 0 : SP / 2), r: 0.2 * SP, class: p.cls });
         if (p.v < 16) line(sx(p), p.hy + p.k * 0.17 * SP, sx(p), p.tip, 0.13 * SP);
@@ -299,7 +309,7 @@
           S('path', { d: `M${a} ${yy}Q${(a + b) / 2} ${yy + h} ${b} ${yy}Q${(a + b) / 2} ${yy + h * 1.35} ${a} ${yy}Z`, class: 'ink' });
         }
       });
-      if (g.length > 1) {
+      if (state.lengths && g.length > 1) {
         const k = first.k, slope = (last.tip - first.tip) / (sx(last) - sx(first)), hw = 0.065 * SP;
         const bar = (x1, x2, n) => {
           const end = x => first.tip + slope * (x - sx(first)) - k * n * 0.75 * SP, t = -k * 0.5 * SP;
@@ -476,6 +486,10 @@
     playBtn.setAttribute('aria-pressed', clock.running);
   });
 
+  ['lengths', 'time'].forEach(id => {
+    $(id).checked = !!state[id];
+    $(id).addEventListener('change', e => { state[id] = e.target.checked; changed(); });
+  });
   $('useSig').checked = state.useSig;
   $('noteText').textContent = HINT;
   keyChips();
