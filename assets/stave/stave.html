@@ -17,7 +17,7 @@
   .check.extra input { width: 15px; height: 15px; accent-color: var(--accent); }
   .ink { fill: var(--text); } .mark { fill: var(--orange); } .cancel { fill: var(--accent); } .soft { fill: var(--muted); }
   .readout { min-height: 124px; }   /* room for the longest text, so the list below stays put */
-  @media (max-width: 480px) { .readout { min-height: 196px; } }
+  @media (max-width: 480px) { .readout { min-height: 216px; } }
   .goal .mark { fill: none; }
 </style>
 </head>
@@ -197,7 +197,7 @@
   // Split a length into written note values that keep the beats visible; the pieces are tied.
   function split(step, len, rest) {
     const ok = (s, v) => v === 16 ? s === 0 : v === 12 ? !rest && s % 4 === 0 : v === 8 ? (rest ? s % 8 : s % 4) === 0 :
-      v === 6 ? !rest && s % 8 === 0 : v === 4 ? s % 4 === 0 || (!rest && s % 8 === 2) :
+      v === 6 ? !rest && (s % 8 === 0 || s % 8 === 2) : v === 4 ? s % 4 === 0 || (!rest && s % 8 === 2) :
       v === 3 ? !rest && s % 4 < 2 : v === 2 ? s % 2 === 0 || (!rest && s % 4 === 1) : true;
     const out = [];
     while (len > 0) { const v = [16, 12, 8, 6, 4, 3, 2, 1].find(v => v <= len && ok(step, v)); out.push({ step, v }); step += v; len -= v; }
@@ -417,8 +417,15 @@
     return white >= 0 ? LETTERS[white] : s.alter > 0 ? LETTERS[PC.indexOf(pc + 1)] + '♭' : LETTERS[PC.indexOf(pc - 1)] + '♯';
   }
 
-  // step is the note's place in the grid, or left out when only its name was clicked
-  function tell(off, step) {
+  // How long a block lasts, and the note or tied notes it is written as
+  const WRITTEN = { 1: 'a sixteenth note', 2: 'an eighth note', 3: 'a dotted eighth note', 4: 'a quarter note', 6: 'a dotted quarter note', 8: 'a half note', 12: 'a dotted half note', 16: 'a whole note' };
+  function lasts(step, len) {
+    const notes = split(step, len).map(p => WRITTEN[p.v]), whole = len >> 2, beats = (whole || '') + ['', '¼', '½', '¾'][len % 4];
+    return beats + (len > 4 ? ' beats: ' : ' beat: ') + (notes.length > 2 ? notes.length + ' notes tied together' : notes.join(' tied to ')) + '. ';
+  }
+
+  // step and len are the note's place in the grid, or left out when only its name was clicked
+  function tell(off, step, len) {
     const s = spell(off), bare = LETTERS[s.letter], own = K.alter[s.letter];
     const marked = places.notes.some(p => p.step === step);
     let t;
@@ -433,9 +440,9 @@
       (marked && state.useSig ? 'This one is marked to change back an earlier note.' : 'The key signature covers this one.');
     else if (melodic && state.down && (off === 9 || off === 11)) t = 'Coming down, the melodic scale uses ' + spell(off - 1).name + ' instead. This is the version for going up, and the signature doesn\'t cover it.';
     const also = alsoCalled(s);
-    $('noteText').innerHTML = '<b>' + s.name + '</b>. ' + t + (also ? ' Same piano key as ' + also + '.' : '');
+    $('noteText').innerHTML = '<b>' + s.name + '</b>. ' + (len ? lasts(step, len) : '') + t + (also ? ' Same piano key as ' + also + '.' : '');
   }
-  function hear(off, step) { DAW.note(SOUND, K.low + off, DAW.ctx().currentTime + 0.01, 0.3); tell(off, step); }
+  function hear(off, step, len) { DAW.note(SOUND, K.low + off, DAW.ctx().currentTime + 0.01, 0.3); tell(off, step, len); }
 
   // ── Pointer: add, lengthen, remove ──
   let drag = null;
@@ -452,12 +459,12 @@
     if (!spell(p.off).inKey) done.added = true;
     state.from = null; state.notes.push(drag); clearOverlaps(drag);
     grid.setPointerCapture(e.pointerId);
-    draw(); hear(p.off, p.col);
+    draw(); hear(p.off, p.col, 1);
   });
   grid.addEventListener('pointermove', e => {
     if (!drag) return;
     const len = Math.max(1, Math.min(16 - drag.step, at(e).col - drag.step + 1));
-    if (len !== drag.len) { drag.len = len; clearOverlaps(drag); draw(); }
+    if (len !== drag.len) { drag.len = len; clearOverlaps(drag); draw(); tell(drag.off, drag.step, len); }
   });
   const end = () => { if (drag) { drag = null; save(); } };
   grid.addEventListener('pointerup', end);
