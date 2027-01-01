@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>What a Key Signature Saves You Writing - Telex</title>
+  <meta name="description" content="Write a tune on a grid and watch it appear on a stave. Change the key, then tick a box to move the sharps and flats from the notes into the key signature.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" type="image/png" href="../assets/telex-tui.png">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <a href="/" class="logo-link">
+        <img src="../assets/telex-tui.png" alt="Telex logo">
+        Telex
+      </a>
+      <nav>
+        <a href="https://telex-tui.github.io/telex-tui/">Book</a>
+        <a href="/blog/">Blog</a>
+        <a href="/blog/drafted-ai-crazies.html">DraftedAICrazies</a>
+        <a href="https://github.com/telex-tui/telex-tui">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="post">
+      <h1>What a Key Signature Saves You Writing</h1>
+      <div class="post-meta">January 2027</div>
+<p>A tune in D major uses F♯ and C♯ instead of F and C. You can write a sharp beside every one of them, or you can say it once, at the start of the line. Saying it once is a <strong>key signature</strong>.</p>
+
+<h2>1. Write a tune, and read it below</h2>
+<p>Click in the grid to add a note, and drag right to make it longer. Click a note to remove it. The stave underneath shows the same tune in written music, with each note directly below its step. Then tick <strong>Use a key signature</strong>.</p>
+<figure class="embed">
+  <iframe src="../assets/stave/stave.html" title="A note grid covering one octave of a chosen key across sixteen steps, with the same tune on a treble stave below it, and a checkbox that moves the sharps and flats from beside the notes into a key signature" height="850" loading="lazy"></iframe>
+</figure>
+<p>The tune sounds the same either way. Notes that are played sharp or flat stay orange, so you can still find them when their marks have gone.</p>
+
+<h2>2. Two ways to write the same notes</h2>
+<p>With the box clear, each sharp (♯) or flat (♭) sits just left of the note it changes. A sharp raises the note by one key on a piano, and a flat lowers it by one.</p>
+<p>With the box ticked, the marks move to the dashed space beside the clef. A mark there covers every note with that letter, in every octave, for the rest of the line. In D major the sharp on the F line means that every F is F♯. You have less to read, and the start of the line tells you which seven notes to expect.</p>
+
+<h2>3. Change the key</h2>
+<p>The tune moves with the key, so it keeps its shape and starts from a new note. What changes is how many sharps or flats it needs. The keys are in order: each step right adds one sharp, or takes away one flat.</p>
+<p>The marks in a signature always come in the same order too. Sharps are added as F, C, G, D, A, E, and flats as B, E, A, D, G. So G major has F♯, D major has F♯ and C♯, and A major has both of those and G♯.</p>
+<p>Switch to <strong>Minor</strong> and the signatures pair up. A minor has the same signature as C major, and B minor the same as D major. A signature on its own doesn't tell you which of the two a tune is in.</p>
+
+<h2>4. Notes outside the key</h2>
+<p>The dark rows in the grid are outside the key, and you can still use them. Choose <strong>One outside note</strong> with the box ticked: one mark stays beside its note, because the signature doesn't cover it. Composers do this often, and a mark in the middle of a line tells you that something unusual is happening.</p>
+<p>If the signature makes a note sharp or flat and you want the plain one, a <strong>natural</strong> sign (♮) cancels it. In D major, add a C from a dark row to see one. If a C♯ follows in the same bar, it gets its sharp back beside it.</p>
+<aside class="note"><strong>Musicians:</strong> a mark beside a note lasts until the end of the bar, so printed music would mark only the first F♯ in a bar. The stave here marks every one, to show what the signature replaces. It also avoids double sharps and double flats, so a few outside notes in the keys with many sharps are spelled more simply than they would be in print.</aside>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container">
+      MIT - Copyright &copy; 2025 Mark Branion
+    </div>
+  </footer>
+  <script>
+    // Let each embed size its own frame.
+    window.addEventListener('message', function (e) {
+      if (!e.data || typeof e.data.height !== 'number') return;
+      document.querySelectorAll('.embed iframe').forEach(function (f) {
+        if (f.contentWindow === e.source) f.style.height = Math.ceil(e.data.height) + 'px';
+      });
+    });
+  </script>
+</body>
+</html>
