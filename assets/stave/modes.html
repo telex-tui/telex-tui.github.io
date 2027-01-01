@@ -13,7 +13,9 @@
   #modes .chip { border-radius: 8px; padding: 5px 2px; line-height: 1.25; }
   #modes small { display: block; font-size: 11px; color: var(--muted); }
   .readout { min-height: 84px; }   /* room for the longest text, so nothing below moves */
-  @media (max-width: 560px) { #modes { grid-template-columns: repeat(4, 1fr); } .readout { min-height: 144px; } }
+  @media (max-width: 560px) { #modes { grid-template-columns: repeat(4, 1fr); } .readout { min-height: 164px; } }
+  .check { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; min-height: 30px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .check input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
   .ink { fill: var(--text); } .mark { fill: var(--orange); }
 </style>
 </head>
@@ -27,6 +29,7 @@
     </span>
   </div>
   <div id="modes"></div>
+  <label class="check"><input type="checkbox" id="match"> Show matching keys</label>
   <svg id="row" role="img"></svg>
   <svg id="stave" role="img"></svg>
   <div class="readout" aria-live="polite"><p id="what"></p><p id="sound"></p></div>
@@ -54,7 +57,7 @@
     { name: 'Locrian', like: 'minor', fifths: -5, diff: [2, 5], how: 'lowered' }
   ];
   const ORDINAL = { 2: 'second', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh' };
-  let mode = 0, view = 'notes';
+  let mode = 0, view = 'notes', match = false;
   // The same embed draws the mode in one of two ways: modes.html as a row, modes.html?picture=ring as a
   // ring. Everything else is shared, so that the two can be compared fairly.
   const RING = new URLSearchParams(location.search).get('picture') === 'ring';
@@ -72,19 +75,29 @@
     // The mode is eight of them in a row, starting from home
     // Every mode has the shape of a major scale on the ring. turn: where that major scale starts.
     const turn = (7 * fifths + 84) % 12;
-    return { all, home, turn, scale: all.slice(home, home + 8), fifths, sig, names: all.map(n => n.name) };
+    // The two keys from the first embed with this signature: on the ring, and on the row inside the frame
+    const scale = all.slice(home, home + 8), on = at => scale.find(n => n.at % 12 === at % 12);
+    const keys = { major: on(turn), minor: on(turn + 9) };
+    return { all, home, turn, keys, scale: all.slice(home, home + 8), fifths, sig, names: all.map(n => n.name) };
   }
 
   let W = 0, SP, CW, LX, T, shown = null, frame = 0;
-  const NOTE = { y: 12, h: 32 }, GAP = { y: 52, h: 18 }, RH = 78;
+  const NOTE = { y: 12, h: 32 }, GAP = { y: 52, h: 18 }, FRAME = 78, RH = 100;
   const cx = at => (at + 0.5) * CW;
+
+  // A tag for a key that shares the signature. It fills in when home is there, because then the mode is that key.
+  function tag(x, y, kind, short) {
+    const w = short ? 25 : 38, home = T.keys[kind] === T.scale[0];
+    DAW.svg('rect', { x: x - w / 2, y: y - 8, width: w, height: 16, rx: 8, fill: home ? 'var(--purple)' : 'var(--code)', stroke: home ? 'var(--purple)' : 'var(--muted)' }, row);
+    DAW.svg('text', { x, y: y + 4, 'text-anchor': 'middle', 'font-size': 11, fill: home ? '#1d2021' : 'var(--text)' }, row).textContent = short ? kind.slice(0, 3) : kind;
+  }
 
   // pos: where the 14 outlines are. from: where the frame starts. heads: heights of the 8 notes on the stave.
   function drawRow(s) {
     const S = (t, a) => DAW.svg(t, a, row);
     row.innerHTML = ''; row.setAttribute('viewBox', '0 0 ' + W + ' ' + RH); row.style.height = RH + 'px';
     for (let i = 0; i < 24; i++) S('rect', { x: i * CW + 0.5, y: NOTE.y, width: CW - 1, height: NOTE.h, rx: 3, fill: '#1d2021' });
-    S('rect', { x: s.from * CW + 1, y: 3, width: 13 * CW - 2, height: RH - 6, rx: 8, fill: 'none', stroke: 'var(--purple)', 'stroke-width': 2 });
+    S('rect', { x: s.from * CW + 1, y: 3, width: 13 * CW - 2, height: FRAME - 6, rx: 8, fill: 'none', stroke: 'var(--purple)', 'stroke-width': 2 });
     T.all.forEach((n, i) => {
       const home = i === T.home || i === T.home + 7, inside = i >= T.home && i <= T.home + 7, tight = CW < 18;
       S('rect', { x: s.pos[i] * CW + 1.25, y: NOTE.y + 0.75, width: CW - 2.5, height: NOTE.h - 1.5, rx: 4, fill: home ? 'var(--purple)' : 'var(--code)', stroke: home ? 'var(--purple)' : 'var(--text)', 'stroke-width': 1.5, opacity: inside ? 1 : 0.35 });
@@ -99,12 +112,14 @@
       S('rect', { x: a + 1, y: GAP.y, width: Math.max(0, b - a - 2), height: GAP.h, rx: 3, fill: g === 1 ? 'var(--accent)' : '#504945' });
       S('text', { x: (a + b) / 2, y: GAP.y + 13, 'text-anchor': 'middle', 'font-size': 11, fill: g === 1 ? '#1d2021' : 'var(--text)' }).textContent = g;
     }
+    const short = CW < 18, edge = short ? 13 : 20;
+    if (match) ['major', 'minor'].forEach(k => tag(Math.max(edge, Math.min(W - edge, cx(s[k]))), 90, k, short));
     lightRow = S('rect', { x: 0, y: NOTE.y, width: CW, height: NOTE.h, rx: 4, fill: 'var(--yellow)', opacity: 0.45, visibility: 'hidden' });
     lightRow.place = i => lightRow.setAttribute('x', s.pos[T.home + i] * CW);
   }
 
   // ── The ring: the twelve keys of an octave, evenly spaced, with the scale's notes joined up ──
-  const ringSize = () => { const R = Math.min(98, W / 2 - 34); return { R, cx: W / 2, cy: R + 30, H: 2 * R + 60 }; };
+  const ringSize = () => { const R = Math.min(98, W / 2 - 73); return { R, cx: W / 2, cy: R + 50, H: 2 * R + 100 }; };
   const onRing = (at, r) => { const g = ringSize(), a = at * Math.PI / 6; return [g.cx + r * Math.sin(a), g.cy - r * Math.cos(a)]; };
   let before = null;   // the last mode: where its shape was turned to, and its home
   function drawRing(s) {
@@ -130,6 +145,7 @@
     PC.forEach(m => dot(s.turn + m, 5, { fill: 'var(--text)' }));
     if (before && before.home !== T.scale[0].at) dot(before.home, 9, { fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' });
     dot(s.homeAt, 9, { fill: 'var(--purple)' });
+    if (match) [['major', 0], ['minor', 9]].forEach(([k, m]) => { const a = (s.turn + m) * Math.PI / 6; tag(cx + (R + 51) * Math.sin(a), cy - (R + 39) * Math.cos(a), k); });
     lightRow = S('circle', { r: 13, fill: 'var(--yellow)', opacity: 0.5, visibility: 'hidden' });
     lightRow.place = i => { const p = onRing(T.scale[i].at, R); lightRow.setAttribute('cx', p[0]); lightRow.setAttribute('cy', p[1]); };
   }
@@ -173,13 +189,13 @@
     if (glide && old && (old.turn !== T.turn || old.scale[0].at !== T.scale[0].at)) before = { turn: old.turn, home: old.scale[0].at };
     // Go round the ring the short way
     const near = (to, from) => from === undefined ? to : from + ((to - from + 6) % 12 + 12) % 12 - 6;
-    const end = { pos: T.all.map(n => n.at), from: T.scale[0].at, heads: T.scale.map(n => n.d), sig: 1, turn: near(T.turn, was ? was.turn : undefined), homeAt: near(T.scale[0].at, was ? was.homeAt : undefined) };
+    const end = { pos: T.all.map(n => n.at), from: T.scale[0].at, heads: T.scale.map(n => n.d), sig: 1, major: T.keys.major.at, minor: T.keys.minor.at, turn: near(T.turn, was ? was.turn : undefined), homeAt: near(T.scale[0].at, was ? was.homeAt : undefined) };
     const put = s => { shown = s; (RING ? drawRing : drawRow)(s); drawStave(s); light(lit); };
     if (!glide || !was || still.matches) { put(end); return; }
     const t0 = performance.now(), sigFrom = sigWas === T.fifths ? 1 : 0;
     const tick = now => {
       const t = Math.max(0, Math.min(1, (now - t0) / GLIDE)), e = t * t * (3 - 2 * t), mix = (a, b) => a + (b - a) * e;
-      put({ pos: end.pos.map((p, i) => mix(was.pos[i], p)), from: mix(was.from, end.from), heads: end.heads.map((h, i) => mix(was.heads[i], h)), sig: mix(sigFrom, 1), turn: mix(was.turn, end.turn), homeAt: mix(was.homeAt, end.homeAt) });
+      put({ pos: end.pos.map((p, i) => mix(was.pos[i], p)), from: mix(was.from, end.from), heads: end.heads.map((h, i) => mix(was.heads[i], h)), sig: mix(sigFrom, 1), major: mix(was.major, end.major), minor: mix(was.minor, end.minor), turn: mix(was.turn, end.turn), homeAt: mix(was.homeAt, end.homeAt) });
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     tick(t0);
@@ -188,11 +204,14 @@
   function describe() {
     const m = MODES[mode], home = T.scale[0].name, n = T.sig.length, names = T.sig.map(s => s.name);
     const list = n > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[n - 1] : names[0];
-    // The major key with this signature starts on a letter as far below home as the mode's place in the list
-    const parent = T.names[(T.home - mode + 7) % 7] + ' major';
+    const major = '<b>' + T.keys.major.name + ' major</b>', minor = '<b>' + T.keys.minor.name + ' minor</b>';
+    const same = mode === 0 ? 'Home is on the major tag, so this is the key of ' + major + '. It shares its signature with ' + minor + '.'
+      : mode === 5 ? 'Home is on the minor tag, so this is the key of ' + minor + '. It shares its signature with ' + major + '.'
+      : 'It shares its signature with ' + major + ' and ' + minor + ', but home is on neither tag, so it is neither key.';
     $('what').innerHTML = '<b>' + home + ' ' + m.name + '</b>. ' + (view === 'notes'
-      ? 'The white keys from ' + home + ' to ' + home + '. The notes are ' + (mode ? 'still ' : '') + 'those of C major, so the signature is ' + (mode ? 'still ' : '') + 'empty.'
-      : !n ? 'This is C major, so the signature is empty.' : 'It has ' + n + (T.fifths > 0 ? ' sharp' : ' flat') + (n > 1 ? 's' : '') + ', <b>' + list + '</b>: the same signature as <b>' + parent + '</b>.');
+      ? 'The white keys from ' + home + ' to ' + home + '. ' + (match ? 'The signature is empty.' : 'The notes are ' + (mode ? 'still ' : '') + 'those of C major, so the signature is ' + (mode ? 'still ' : '') + 'empty.')
+      : !n ? (match ? 'The signature is empty.' : 'This is C major, so the signature is empty.')
+      : 'It has ' + n + (T.fifths > 0 ? ' sharp' : ' flat') + (n > 1 ? 's' : '') + ', <b>' + list + '</b>' + (match ? '.' : ': the same signature as ' + major + '.')) + (match ? ' ' + same : '');
     $('sound').textContent = !m.diff.length ? 'This is the ' + (m.like === 'major' ? 'major' : 'natural minor') + ' scale.'
       : 'It sounds like a ' + m.like + ' scale with a ' + m.how + ' ' + m.diff.map(d => ORDINAL[d] + ' (' + T.scale[d - 1].name + ')').join(' and ') + '.';
     const notes = T.scale.map(s => s.name).join(', ');
@@ -204,6 +223,8 @@
   $('modes').innerHTML = MODES.map((m, i) => '<button class="chip" data-v="' + i + '" aria-pressed="' + !i + '">' + m.name + '<small>' + (i === 0 ? 'major' : i === 5 ? 'natural minor' : m.like + '-like') + '</small></button>').join('');
   DAW.chips($('modes'), v => { mode = +v; draw(true); });
   DAW.chips($('view'), v => { view = v; draw(true); });
+  $('match').checked = false;
+  $('match').addEventListener('change', e => { match = e.target.checked; draw(); });
   row.addEventListener('click', e => {
     const b = row.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
     let n;
