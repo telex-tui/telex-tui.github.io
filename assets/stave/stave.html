@@ -170,7 +170,7 @@
   const rowY = off => HY + (12 - off) * RH;
   const colX = s => LX + s * CW;
 
-  let gridHead, staveHead, gridNotes = [];
+  let gridHead, staveHead, gridNotes = [], outlines = [], gridRows = [];
   // Redrawing replaces the playhead, so carry its place over.
   const keepHead = (old, el) => { if (old && clock.running) ['x', 'visibility'].forEach(a => el.setAttribute(a, old.getAttribute(a))); return el; };
   const inOrder = () => state.notes.slice().sort((a, b) => a.step - b.step);
@@ -179,11 +179,15 @@
     const H = HY + 13 * RH;
     grid.innerHTML = ''; grid.setAttribute('viewBox', '0 0 ' + W + ' ' + H); grid.style.height = H + 'px';
     for (let i = 0; i < 16; i += 4) S('text', { x: colX(i) + 3, y: 14, 'font-size': 11, fill: 'var(--text)' }).textContent = (W < 480 ? '' : 'Beat ') + (i / 4 + 1);
+    outlines = []; gridRows = [];
     for (let off = 12; off >= 0; off--) {
-      const n = spell(off), y = rowY(off);
-      if (n.inScale) S('rect', { x: 0.75, y: y + 1.25, width: LX - 6, height: RH - 3.5, rx: 4, fill: 'none', stroke: 'var(--text)', 'stroke-width': 1.5 });
-      S('text', { x: 8, y: y + 15, 'font-size': 12.5, fill: n.inScale ? 'var(--text)' : 'var(--muted)' }).textContent = n.name;
-      for (let i = 0; i < 16; i++) S('rect', { x: colX(i), y, width: CW - 1, height: RH - 1, fill: !n.inScale ? '#1d2021' : i >> 2 & 1 ? '#3c3836' : 'var(--code)' });
+      const n = spell(off), y = rowY(off), row = { inScale: n.inScale, parts: [] };
+      // Each part of a row that changes colour, with its colours outside and inside the scale
+      const part = (el, out, into) => { el.setAttribute('fill', n.inScale ? into : out); row.parts.push({ el, out, into }); return el; };
+      gridRows.push(row);
+      if (n.inScale) outlines.push(S('rect', { x: 0.75, y: y + 1.25, width: LX - 6, height: RH - 3.5, rx: 4, fill: 'none', stroke: 'var(--text)', 'stroke-width': 1.5 }));
+      part(S('text', { x: 8, y: y + 15, 'font-size': 12.5 }), 'var(--muted)', 'var(--text)').textContent = n.name;
+      for (let i = 0; i < 16; i++) part(S('rect', { x: colX(i), y, width: CW - 1, height: RH - 1 }), '#1d2021', i >> 2 & 1 ? '#3c3836' : 'var(--code)');
     }
     for (let i = 0; i <= 16; i += 4) S('line', { x1: colX(i) - 0.5, x2: colX(i) - 0.5, y1: HY, y2: H, stroke: 'var(--muted)' });
     gridNotes = inOrder().map(n => S('rect', { x: colX(n.step) + 1, y: rowY(n.off) + 2, width: n.len * CW - 3, height: RH - 5, rx: 4, fill: 'var(--purple)', stroke: '#ebc6d0' }));
@@ -357,21 +361,30 @@
   const lit = () => $('presets').querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.from));
   const still = matchMedia('(prefers-reduced-motion: reduce)'), GLIDE = 500;
   let frame = 0;
-  // With glide, the same notes slide from where they are to where the new key or scale puts them.
+  // With glide, the same notes slide from where they are to where the new key or scale puts them,
+  // and so do the outlines. A different tune appears at once: then only the outlines slide.
   function draw(glide) {
     cancelAnimationFrame(frame);
-    const was = shown, rowsWere = gridNotes.map(r => +r.getAttribute('y'));
+    const ys = els => els.map(el => +el.getAttribute('y'));
+    const was = shown, rowsWere = ys(gridNotes), outlinesWere = ys(outlines), shadeWas = gridRows.map(r => r.inScale);
     setKey(); drawGrid();
-    const L = layout(), rows = gridNotes.map(r => +r.getAttribute('y'));
-    const same = glide === true && !still.matches && was && was.W === W && rowsWere.length === rows.length &&
+    const L = layout(), rows = ys(gridNotes), outlineRows = ys(outlines);
+    const moving = glide && !still.matches && was && was.W === W && outlinesWere.length === outlines.length;
+    const same = moving && glide !== 'outlines' && rowsWere.length === rows.length &&
       was.pieces.length === L.pieces.length && L.pieces.every((p, i) => p.step === was.pieces[i].step && p.v === was.pieces[i].v);
     describe(L); goals(); lit();
-    if (!same) { drawStave(L, null, 1); return; }
+    if (!same) drawStave(L, null, 1);
+    if (!moving) return;
+    gridRows.forEach((row, i) => {
+      if (row.inScale !== shadeWas[i]) row.parts.forEach(p => p.el.animate([{ fill: shadeWas[i] ? p.into : p.out }, { fill: row.inScale ? p.into : p.out }], { duration: GLIDE, easing: 'ease-in-out' }));
+    });
     const t0 = performance.now();
     const tick = now => {
       const t = Math.max(0, Math.min(1, (now - t0) / GLIDE)), e = t * t * (3 - 2 * t);
-      gridNotes.forEach((r, i) => r.setAttribute('y', rowsWere[i] + (rows[i] - rowsWere[i]) * e));
-      if (t < 1) { drawStave(L, was, e); frame = requestAnimationFrame(tick); } else drawStave(L, null, 1);
+      const slide = (els, from, to) => els.forEach((el, i) => el.setAttribute('y', from[i] + (to[i] - from[i]) * e));
+      slide(outlines, outlinesWere, outlineRows);   // there are always eight, one for each step of the scale
+      if (same) { slide(gridNotes, rowsWere, rows); drawStave(L, t < 1 ? was : null, e); }
+      if (t < 1) frame = requestAnimationFrame(tick);
     };
     tick(t0);
   }
@@ -472,7 +485,7 @@
     $('noteText').textContent = ''; changed(true);
   });
   $('presets').querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
-    state.from = b.dataset.v; state.down = state.from === 'down'; state.notes = notesFrom(state.from); $('noteText').textContent = HINT; changed();
+    state.from = b.dataset.v; state.down = state.from === 'down'; state.notes = notesFrom(state.from); $('noteText').textContent = HINT; changed('outlines');
   }));
 
   // ── Playback ──
