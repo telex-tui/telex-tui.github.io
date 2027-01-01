@@ -81,7 +81,7 @@
     return { all, home, turn, keys, scale: all.slice(home, home + 8), fifths, sig, names: all.map(n => n.name) };
   }
 
-  let W = 0, SP, CW, LX, T, shown = null, frame = 0;
+  let W = 0, SP, CW, LX, T, T0 = null, shown = null, frame = 0;
   const TAG = [10, 30], NOTE = { y: 54, h: 32 }, GAP = { y: 94, h: 18 }, FRAME = { y: 45, h: 74 }, RH = 122;
   const cx = at => (at + 0.5) * CW;
 
@@ -93,25 +93,32 @@
     DAW.svg('text', { x, y: y + 4, 'text-anchor': 'middle', 'font-size': 11, fill: home ? '#1d2021' : 'var(--text)' }, row).textContent = tagName(kind);
   }
 
-  // pos: where the 14 outlines are. from: where the frame starts. heads: heights of the 8 notes on the stave.
+  // Only what differs between two modes should move, so that what they share is seen to stay still.
+  // pos: where the 14 outlines are. from: where the frame starts on the row. first: the same on the stave,
+  // counted in notes. e: how far a change has got, from 0 to 1.
+  const within = (x, a, b) => Math.max(0, 1 - Math.max(0, a - x, x - b));   // 1 inside the frame, fading to 0 outside
   function drawRow(s) {
     const S = (t, a) => DAW.svg(t, a, row);
     row.innerHTML = ''; row.setAttribute('viewBox', '0 0 ' + W + ' ' + RH); row.style.height = RH + 'px';
     for (let i = 0; i < 24; i++) S('rect', { x: i * CW + 0.5, y: NOTE.y, width: CW - 1, height: NOTE.h, rx: 3, fill: '#1d2021' });
     S('rect', { x: s.from * CW + 1, y: FRAME.y, width: 13 * CW - 2, height: FRAME.h, rx: 8, fill: 'none', stroke: 'var(--purple)', 'stroke-width': 2 });
+    const box = (at, fill, stroke, opacity) => S('rect', { x: at * CW + 1.25, y: NOTE.y + 0.75, width: CW - 2.5, height: NOTE.h - 1.5, rx: 4, fill, stroke, 'stroke-width': 1.5, opacity });
+    const seen = s.pos.map(p => within(p, s.from, s.from + 12));
+    s.pos.forEach((p, i) => box(p, 'var(--code)', 'var(--text)', 0.35 + 0.65 * seen[i]));
+    // Home is part of the frame, and travels with it
+    [s.from, s.from + 12].forEach(at => box(at, 'var(--purple)', 'var(--purple)', 1));
     T.all.forEach((n, i) => {
-      const home = i === T.home || i === T.home + 7, inside = i >= T.home && i <= T.home + 7, tight = CW < 18;
-      S('rect', { x: s.pos[i] * CW + 1.25, y: NOTE.y + 0.75, width: CW - 2.5, height: NOTE.h - 1.5, rx: 4, fill: home ? 'var(--purple)' : 'var(--code)', stroke: home ? 'var(--purple)' : 'var(--text)', 'stroke-width': 1.5, opacity: inside ? 1 : 0.35 });
-      const text = (str, y, size) => { S('text', { x: cx(s.pos[i]), y, 'text-anchor': 'middle', 'font-size': size, 'font-weight': home ? 700 : 400, fill: home ? '#1d2021' : n.alter ? 'var(--orange)' : 'var(--text)', opacity: inside ? 1 : 0.5 }).textContent = str; };
+      const p = s.pos[i], home = Math.min(Math.abs(p - s.from), Math.abs(p - s.from - 12)) < 0.5, tight = CW < 18;
+      const text = (str, y, size) => { S('text', { x: cx(p), y, 'text-anchor': 'middle', 'font-size': size, 'font-weight': home ? 700 : 400, fill: home ? '#1d2021' : n.alter ? 'var(--orange)' : 'var(--text)', opacity: 0.5 + 0.5 * seen[i] }).textContent = str; };
       // On a narrow screen the sharp or flat goes under its letter
       if (tight && n.alter) { text(n.name[0], NOTE.y + 15, 11); text(n.name[1], NOTE.y + 27, 11); }
       else text(n.name, NOTE.y + 20, tight ? 11 : 13);
     });
-    // The gap from each note of the mode to the next, in piano keys
-    for (let i = 0; i < 7; i++) {
-      const a = cx(s.pos[T.home + i]), b = cx(s.pos[T.home + i + 1]), g = T.scale[i + 1].at - T.scale[i].at;
-      S('rect', { x: a + 1, y: GAP.y, width: Math.max(0, b - a - 2), height: GAP.h, rx: 3, fill: g === 1 ? 'var(--accent)' : '#504945' });
-      S('text', { x: (a + b) / 2, y: GAP.y + 13, 'text-anchor': 'middle', 'font-size': 11, fill: g === 1 ? '#1d2021' : 'var(--text)' }).textContent = g;
+    // The gap from each note to the next, in piano keys. They run along both octaves, and the frame picks out seven
+    for (let i = 0; i < 13; i++) {
+      const a = cx(s.pos[i]), b = cx(s.pos[i + 1]), g = Math.round(s.pos[i + 1] - s.pos[i]), opacity = 0.25 + 0.75 * Math.min(seen[i], seen[i + 1]);
+      S('rect', { class: 'gap', x: a + 1, y: GAP.y, width: Math.max(0, b - a - 2), height: GAP.h, rx: 3, fill: g === 1 ? 'var(--accent)' : '#504945', opacity });
+      S('text', { x: (a + b) / 2, y: GAP.y + 13, 'text-anchor': 'middle', 'font-size': 11, fill: g === 1 ? '#1d2021' : 'var(--text)', opacity }).textContent = g;
     }
     // Each tag has a line down to its note. The left one is higher, so that no line runs behind a tag
     if (match) {
@@ -126,33 +133,34 @@
   // ── The ring: the twelve keys of an octave, evenly spaced, with the scale's notes joined up ──
   const ringSize = () => { const R = Math.min(98, W / 2 - 76); return { R, cx: W / 2, cy: R + 32, H: 2 * R + 64 }; };
   const onRing = (at, r) => { const g = ringSize(), a = at * Math.PI / 6; return [g.cx + r * Math.sin(a), g.cy - r * Math.cos(a)]; };
-  let before = null;   // the last mode: where its shape was turned to, and its home
+  let before = null;   // the last mode: where its corners were, and its home
   function drawRing(s) {
     const S = (t, a) => DAW.svg(t, a, row), { R, cx, cy, H } = ringSize();
     const dot = (at, r, a) => { const p = onRing(at, R); return S('circle', { cx: p[0], cy: p[1], r, ...a }); };
-    const shape = turn => PC.map(m => onRing(turn + m, R).join()).join(' ');
+    const shape = pos => pos.slice(0, 7).map(p => onRing(p, R).join()).join(' ');
     row.innerHTML = ''; row.setAttribute('viewBox', '0 0 ' + W + ' ' + H); row.style.height = H + 'px';
     S('circle', { cx, cy, r: R, fill: 'none', stroke: 'var(--border)' });
-    if (before && before.turn !== T.turn) S('polygon', { points: shape(before.turn), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' });
-    S('polygon', { points: shape(s.turn), fill: 'var(--text)', 'fill-opacity': 0.07, stroke: 'none' });
-    PC.forEach((m, i) => {
-      const next = i < 6 ? PC[i + 1] : 12, g = next - m, a = onRing(s.turn + m, R), b = onRing(s.turn + next, R), p = onRing(s.turn + (m + next) / 2, R - (g === 1 ? 20 : 26));
+    for (let i = 0; i < 12; i++) dot(i, 2.5, { fill: 'var(--muted)' });
+    // Where the last mode differed, its old edges show. The rest are hidden under the new ones
+    if (before && T.all.some((n, i) => n.at !== before.pos[i])) S('polygon', { points: shape(before.pos), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' });
+    S('polygon', { points: shape(s.pos), fill: 'var(--text)', 'fill-opacity': 0.07, stroke: 'none' });
+    for (let i = 0; i < 7; i++) {
+      const at = s.pos[i], next = i < 6 ? s.pos[i + 1] : s.pos[0] + 12, g = Math.round(next - at), a = onRing(at, R), b = onRing(next, R), p = onRing((at + next) / 2, R - (g === 1 ? 20 : 26));
       S('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: g === 1 ? 'var(--accent)' : 'var(--text)', 'stroke-width': g === 1 ? 4 : 1.5 });
       S('text', { x: p[0], y: p[1] + 4, 'text-anchor': 'middle', 'font-size': 11, fill: g === 1 ? 'var(--accent)' : 'var(--muted)' }).textContent = g;
-    });
-    for (let i = 0; i < 12; i++) {
-      const n = T.all.find(n => n.at % 12 === i), home = T.scale[0].at % 12 === i, p = onRing(i, R + 19), w = PC.indexOf(i);
-      dot(i, 2.5, { fill: 'var(--muted)' });
-      // Notes outside the mode are named to match its signature
-      const name = n ? n.name : w >= 0 ? LETTERS[w] : T.fifths < 0 ? LETTERS[PC.indexOf(i + 1)] + '♭' : LETTERS[PC.indexOf(i - 1)] + '♯';
-      if (match && [T.keys.major.at % 12, T.keys.minor.at % 12].includes(i)) continue;   // its tag says it
-      S('text', { x: p[0], y: p[1] + 4.5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': home ? 700 : 400, fill: home ? 'var(--purple)' : !n ? 'var(--muted)' : n.alter ? 'var(--orange)' : 'var(--text)', opacity: n ? 1 : 0.6 }).textContent = name;
     }
-    PC.forEach(m => dot(s.turn + m, 5, { fill: 'var(--text)' }));
+    // Each name belongs to a corner and moves with it. Keys outside the mode are only dots
+    const tagged = match ? [T.keys.major, T.keys.minor].map(n => T.all.indexOf(n) % 7) : [];
+    T.all.slice(0, 7).forEach((n, i) => {
+      dot(s.pos[i], 5, { class: 'corner', fill: 'var(--text)' });
+      if (tagged.includes(i)) return;   // its tag says it
+      const p = onRing(s.pos[i], R + 19), off = ((s.pos[i] - s.homeAt) % 12 + 12) % 12, home = Math.min(off, 12 - off) < 0.5;
+      S('text', { x: p[0], y: p[1] + 4.5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': home ? 700 : 400, fill: home ? 'var(--purple)' : n.alter ? 'var(--orange)' : 'var(--text)' }).textContent = n.name;
+    });
     if (before && before.home !== T.scale[0].at) dot(before.home, 9, { fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' });
     dot(s.homeAt, 9, { fill: 'var(--purple)' });
     // Here a tag takes the place of its note's name, and reaches outwards from it
-    if (match) [['major', 0], ['minor', 9]].forEach(([k, m]) => { const p = onRing(s.turn + m, R + 19); tag(p[0] + Math.sin((s.turn + m) * Math.PI / 6) * (tagWidth(k) / 2 - 8), p[1], k); });
+    if (match) [['major', s.majorAt], ['minor', s.minorAt]].forEach(([k, at]) => { const p = onRing(at, R + 19); tag(p[0] + Math.sin(at * Math.PI / 6) * (tagWidth(k) / 2 - 8), p[1], k); });
     lightRow = S('circle', { r: 13, fill: 'var(--yellow)', opacity: 0.5, visibility: 'hidden' });
     lightRow.place = i => { const p = onRing(T.scale[i].at, R); lightRow.setAttribute('cx', p[0]); lightRow.setAttribute('cy', p[1]); };
   }
@@ -167,18 +175,30 @@
     glyph('clef', 0.4 * SP, y(32), 'ink');
     // The place for the signature is always shown, so that an empty one is easy to see
     S('rect', { x: 3.2 * SP, y: y(40.4), width: 5.4 * SP, height: 6.4 * SP, rx: 4, fill: 'none', stroke: 'var(--orange)', 'stroke-dasharray': '3 4', opacity: 0.6 });
-    T.sig.forEach((m, i) => glyph(m.alter > 0 ? 'sharp' : 'flat', 3.5 * SP + i * 0.98 * SP, y(m.d), 'mark').setAttribute('opacity', s.sig));
-    T.scale.forEach((n, i) => {
-      const x = headX(i), yy = y(s.heads[i]), home = i % 7 === 0;
-      for (let d = 28; y(d) <= yy + 0.01; d -= 2) line(x - 0.95 * SP, y(d), x + 0.95 * SP, 1.2);
-      for (let d = 40; y(d) >= yy - 0.01; d += 2) line(x - 0.95 * SP, y(d), x + 0.95 * SP, 1.2);
-      const g = glyph('black', x - 0.59 * SP, yy, n.alter ? 'mark' : 'ink');
-      if (home) g.style.fill = 'var(--purple)';
+    // Marks in both signatures stay put. The others fade in or out
+    const old = T0 || T, marks = (from, other, opacity) => from.sig.forEach((m, i) => {
+      const kept = other.sig.some(o => o.name === m.name);
+      if (kept && from === old && old !== T) return;
+      glyph(m.alter > 0 ? 'sharp' : 'flat', 3.5 * SP + i * 0.98 * SP, y(m.d), 'mark').setAttribute('opacity', kept ? 1 : opacity);
+    });
+    marks(T, old, s.e);
+    if (old !== T && s.e < 1) marks(old, T, 1 - s.e);
+    // All fourteen notes stay on their lines, and the same frame picks out eight of them
+    const slot = (W - LX) / 14;
+    S('rect', { x: LX + s.first * slot + 1, y: 0.4 * SP, width: 8 * slot - 2, height: H - 0.8 * SP, rx: 8, fill: 'none', stroke: 'var(--purple)', 'stroke-width': 2 });
+    T.all.forEach((n, i) => {
+      const x = headX(i), yy = y(n.d), opacity = 0.3 + 0.7 * within(i, s.first, s.first + 7), home = Math.min(Math.abs(i - s.first), Math.abs(i - s.first - 7)) < 0.5;
+      const ledger = d => line(x - 0.95 * SP, y(d), x + 0.95 * SP, 1.2).setAttribute('opacity', opacity);
+      for (let d = 28; d >= n.d; d -= 2) ledger(d);
+      for (let d = 40; d <= n.d; d += 2) ledger(d);
+      const head = (alter, o) => { const g = glyph('black', x - 0.59 * SP, yy, alter ? 'mark' : 'ink'); g.setAttribute('opacity', o); if (home) g.style.fill = 'var(--purple)'; };
+      if (old.all[i].alter !== n.alter && s.e < 1) head(old.all[i].alter, opacity);
+      head(n.alter, old.all[i].alter !== n.alter ? opacity * s.e : opacity);
     });
     lightStave = S('circle', { r: 1.15 * SP, fill: 'var(--yellow)', opacity: 0.4, visibility: 'hidden' });
-    lightStave.place = i => { lightStave.setAttribute('cx', headX(i)); lightStave.setAttribute('cy', y(s.heads[i])); };
+    lightStave.place = i => { lightStave.setAttribute('cx', headX(T.home + i)); lightStave.setAttribute('cy', y(T.scale[i].d)); };
   }
-  const headX = i => LX + (i + 0.5) * (W - LX) / 8;
+  const headX = i => LX + (i + 0.5) * (W - LX) / 14;
 
   let lightRow, lightStave, lit = null;
   function light(i) {
@@ -191,18 +211,23 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)'), GLIDE = 500;
   function draw(glide) {
     cancelAnimationFrame(frame);
-    const was = shown, old = T, sigWas = T ? T.fifths : 0;
-    T = target(); describe();
-    if (glide && old && (old.turn !== T.turn || old.scale[0].at !== T.scale[0].at)) before = { turn: old.turn, home: old.scale[0].at };
+    const was = shown, old = T;
+    T = target(); T0 = old; describe();
+    if (glide && old && (old.turn !== T.turn || old.home !== T.home)) before = { pos: old.all.map(n => n.at), home: old.scale[0].at };
     // Go round the ring the short way
     const near = (to, from) => from === undefined ? to : from + ((to - from + 6) % 12 + 12) % 12 - 6;
-    const end = { pos: T.all.map(n => n.at), from: T.scale[0].at, heads: T.scale.map(n => n.d), sig: 1, major: T.keys.major.at, minor: T.keys.minor.at, majorY: TAG[T.keys.major.at < T.keys.minor.at ? 0 : 1], minorY: TAG[T.keys.major.at < T.keys.minor.at ? 1 : 0], turn: near(T.turn, was ? was.turn : undefined), homeAt: near(T.scale[0].at, was ? was.homeAt : undefined) };
+    const round = (to, key) => near(to, was ? was[key] : undefined);
+    const major = T.keys.major.at, minor = T.keys.minor.at;
+    const end = { pos: T.all.map(n => n.at), from: T.scale[0].at, first: T.home, major, minor, majorY: TAG[major < minor ? 0 : 1], minorY: TAG[major < minor ? 1 : 0],
+      homeAt: round(T.scale[0].at, 'homeAt'), majorAt: round(major, 'majorAt'), minorAt: round(minor, 'minorAt'), e: 1 };
     const put = s => { shown = s; (RING ? drawRing : drawRow)(s); drawStave(s); light(lit); };
     if (!glide || !was || still.matches) { put(end); return; }
-    const t0 = performance.now(), sigFrom = sigWas === T.fifths ? 1 : 0;
+    const t0 = performance.now();
     const tick = now => {
       const t = Math.max(0, Math.min(1, (now - t0) / GLIDE)), e = t * t * (3 - 2 * t), mix = (a, b) => a + (b - a) * e;
-      put({ pos: end.pos.map((p, i) => mix(was.pos[i], p)), from: mix(was.from, end.from), heads: end.heads.map((h, i) => mix(was.heads[i], h)), sig: mix(sigFrom, 1), major: mix(was.major, end.major), minor: mix(was.minor, end.minor), majorY: mix(was.majorY, end.majorY), minorY: mix(was.minorY, end.minorY), turn: mix(was.turn, end.turn), homeAt: mix(was.homeAt, end.homeAt) });
+      const s = { pos: end.pos.map((p, i) => mix(was.pos[i], p)) };
+      for (const k in end) if (k !== 'pos') s[k] = k === 'e' ? e : mix(was[k], end[k]);
+      put(s);
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     tick(t0);
