@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modes</title>
+<link rel="stylesheet" href="../learn-daw/daw.css">
+<style>
+  #row, #stave { overflow: hidden; }
+  #row { cursor: pointer; margin-top: 10px; }
+  .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  #modes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+  #modes .chip { border-radius: 8px; padding: 5px 2px; line-height: 1.25; }
+  #modes small { display: block; font-size: 11px; color: var(--muted); }
+  .readout { min-height: 84px; }   /* room for the longest text, so nothing below moves */
+  @media (max-width: 560px) { #modes { grid-template-columns: repeat(4, 1fr); } .readout { min-height: 144px; } }
+  .ink { fill: var(--text); } .mark { fill: var(--orange); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row">
+    <button class="go" id="play" aria-pressed="false">&#9654; Play</button>
+    <span class="chips" id="view">
+      <button class="chip" data-v="notes" aria-pressed="true">Same notes, new home</button>
+      <button class="chip" data-v="home" aria-pressed="false">Same home, new notes</button>
+    </span>
+  </div>
+  <div id="modes"></div>
+  <svg id="row" role="img"></svg>
+  <svg id="stave" role="img"></svg>
+  <div class="readout" aria-live="polite"><p id="what"></p><p id="sound"></p></div>
+</div>
+<script src="../learn-daw/daw.js"></script>
+<script src="glyphs.js"></script>
+<script>
+{
+  const $ = DAW.$, row = $('row'), stave = $('stave'), playBtn = $('play');
+  const SOUND = { wave: 'triangle', cutoff: 2600, res: 0.7, envAmt: 0.5, a: 0.008, d: 0.35, s: 0.45, r: 0.12, vol: 1.1 };
+  const LOW = { ...SOUND, oct: -1, vol: 0.7 };
+  const LETTERS = 'CDEFGAB', PC = [0, 2, 4, 5, 7, 9, 11], SIGN = { '1': '♯', '-1': '♭', '0': '' };
+  const SHARPS = { order: 'FCGDAEB', at: [38, 35, 39, 36, 33, 37, 34] };
+  const FLATS = { order: 'BEADGCF', at: [34, 37, 33, 36, 32, 35, 31] };
+
+  // In the order of the white keys they start on, C to B. fifths: the signature when home is C,
+  // sharps above zero and flats below. diff: the degrees that differ from the plain major or minor scale.
+  const MODES = [
+    { name: 'Ionian', like: 'major', fifths: 0, diff: [] },
+    { name: 'Dorian', like: 'minor', fifths: -2, diff: [6], how: 'raised' },
+    { name: 'Phrygian', like: 'minor', fifths: -4, diff: [2], how: 'lowered' },
+    { name: 'Lydian', like: 'major', fifths: 1, diff: [4], how: 'raised' },
+    { name: 'Mixolydian', like: 'major', fifths: -1, diff: [7], how: 'lowered' },
+    { name: 'Aeolian', like: 'minor', fifths: -3, diff: [] },
+    { name: 'Locrian', like: 'minor', fifths: -5, diff: [2, 5], how: 'lowered' }
+  ];
+  const ORDINAL = { 2: 'second', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh' };
+  let mode = 0, view = 'notes';
+
+  // Everything that follows from the mode and the view. Places are semitones above the lowest C.
+  function target() {
+    const fifths = view === 'notes' ? 0 : MODES[mode].fifths, home = view === 'notes' ? mode : 0;
+    const set = fifths > 0 ? SHARPS : FLATS, alter = Array(7).fill(0), sig = [];
+    for (let i = 0; i < Math.abs(fifths); i++) {
+      const l = LETTERS.indexOf(set.order[i]); alter[l] = Math.sign(fifths);
+      sig.push({ d: set.at[i], alter: alter[l], name: LETTERS[l] + SIGN[alter[l]] });
+    }
+    // Two octaves of the scale's notes, from C up to B
+    const all = Array.from({ length: 14 }, (_, i) => ({ at: 12 * Math.floor(i / 7) + PC[i % 7] + alter[i % 7], name: LETTERS[i % 7] + SIGN[alter[i % 7]], alter: alter[i % 7], d: 28 + i }));
+    // The mode is eight of them in a row, starting from home
+    return { all, home, scale: all.slice(home, home + 8), fifths, sig, names: all.map(n => n.name) };
+  }
+
+  let W = 0, SP, CW, LX, T, shown = null, frame = 0;
+  const NOTE = { y: 12, h: 32 }, GAP = { y: 52, h: 18 }, RH = 78;
+  const cx = at => (at + 0.5) * CW;
+
+  // pos: where the 14 outlines are. from: where the frame starts. heads: heights of the 8 notes on the stave.
+  function drawRow(s) {
+    const S = (t, a) => DAW.svg(t, a, row);
+    row.innerHTML = ''; row.setAttribute('viewBox', '0 0 ' + W + ' ' + RH); row.style.height = RH + 'px';
+    for (let i = 0; i < 24; i++) S('rect', { x: i * CW + 0.5, y: NOTE.y, width: CW - 1, height: NOTE.h, rx: 3, fill: '#1d2021' });
+    S('rect', { x: s.from * CW + 1, y: 3, width: 13 * CW - 2, height: RH - 6, rx: 8, fill: 'none', stroke: 'var(--purple)', 'stroke-width': 2 });
+    T.all.forEach((n, i) => {
+      const home = i === T.home || i === T.home + 7, inside = i >= T.home && i <= T.home + 7, tight = CW < 18;
+      S('rect', { x: s.pos[i] * CW + 1.25, y: NOTE.y + 0.75, width: CW - 2.5, height: NOTE.h - 1.5, rx: 4, fill: home ? 'var(--purple)' : 'var(--code)', stroke: home ? 'var(--purple)' : 'var(--text)', 'stroke-width': 1.5, opacity: inside ? 1 : 0.35 });
+      const text = (str, y, size) => { S('text', { x: cx(s.pos[i]), y, 'text-anchor': 'middle', 'font-size': size, 'font-weight': home ? 700 : 400, fill: home ? '#1d2021' : n.alter ? 'var(--orange)' : 'var(--text)', opacity: inside ? 1 : 0.5 }).textContent = str; };
+      // On a narrow screen the sharp or flat goes under its letter
+      if (tight && n.alter) { text(n.name[0], NOTE.y + 15, 11); text(n.name[1], NOTE.y + 27, 11); }
+      else text(n.name, NOTE.y + 20, tight ? 11 : 13);
+    });
+    // The gap from each note of the mode to the next, in piano keys
+    for (let i = 0; i < 7; i++) {
+      const a = cx(s.pos[T.home + i]), b = cx(s.pos[T.home + i + 1]), g = T.scale[i + 1].at - T.scale[i].at;
+      S('rect', { x: a + 1, y: GAP.y, width: Math.max(0, b - a - 2), height: GAP.h, rx: 3, fill: g === 1 ? 'var(--accent)' : '#504945' });
+      S('text', { x: (a + b) / 2, y: GAP.y + 13, 'text-anchor': 'middle', 'font-size': 11, fill: g === 1 ? '#1d2021' : 'var(--text)' }).textContent = g;
+    }
+    lightRow = S('rect', { x: 0, y: NOTE.y, width: CW, height: NOTE.h, rx: 4, fill: 'var(--yellow)', opacity: 0.45, visibility: 'hidden' });
+  }
+  function drawStave(s) {
+    const top = 3.4 * SP, H = top + 6.6 * SP, y = d => top + (38 - d) * SP / 2;
+    const S = (t, a) => DAW.svg(t, a, stave);
+    const line = (x1, yy, x2, w) => S('line', { x1, x2, y1: yy, y2: yy, stroke: 'var(--muted)', 'stroke-width': w });
+    const glyph = (name, x, yy, cls) => S('path', { d: GLYPHS[name], class: cls, transform: 'translate(' + x + ' ' + yy + ') scale(' + SP + ')' });
+    stave.innerHTML = ''; stave.setAttribute('viewBox', '0 0 ' + W + ' ' + H); stave.style.height = H + 'px';
+    for (let d = 30; d <= 38; d += 2) line(0, y(d), W, 1);
+    S('line', { x1: W - 0.75, x2: W - 0.75, y1: y(38), y2: y(30), stroke: 'var(--muted)', 'stroke-width': 1.5 });
+    glyph('clef', 0.4 * SP, y(32), 'ink');
+    // The place for the signature is always shown, so that an empty one is easy to see
+    S('rect', { x: 3.2 * SP, y: y(40.4), width: 5.4 * SP, height: 6.4 * SP, rx: 4, fill: 'none', stroke: 'var(--orange)', 'stroke-dasharray': '3 4', opacity: 0.6 });
+    T.sig.forEach((m, i) => glyph(m.alter > 0 ? 'sharp' : 'flat', 3.5 * SP + i * 0.98 * SP, y(m.d), 'mark').setAttribute('opacity', s.sig));
+    T.scale.forEach((n, i) => {
+      const x = headX(i), yy = y(s.heads[i]), home = i % 7 === 0;
+      for (let d = 28; y(d) <= yy + 0.01; d -= 2) line(x - 0.95 * SP, y(d), x + 0.95 * SP, 1.2);
+      for (let d = 40; y(d) >= yy - 0.01; d += 2) line(x - 0.95 * SP, y(d), x + 0.95 * SP, 1.2);
+      const g = glyph('black', x - 0.59 * SP, yy, n.alter ? 'mark' : 'ink');
+      if (home) g.style.fill = 'var(--purple)';
+    });
+    lightStave = S('circle', { r: 1.15 * SP, fill: 'var(--yellow)', opacity: 0.4, visibility: 'hidden' });
+    lightStave.place = i => { lightStave.setAttribute('cx', headX(i)); lightStave.setAttribute('cy', y(s.heads[i])); };
+  }
+  const headX = i => LX + (i + 0.5) * (W - LX) / 8;
+
+  let lightRow, lightStave, lit = null;
+  function light(i) {
+    lit = i;
+    [lightRow, lightStave].forEach(l => l.setAttribute('visibility', i === null ? 'hidden' : 'visible'));
+    if (i === null) return;
+    lightRow.setAttribute('x', shown.pos[T.home + i] * CW); lightStave.place(i);
+  }
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), GLIDE = 500;
+  function draw(glide) {
+    cancelAnimationFrame(frame);
+    const was = shown, sigWas = T ? T.fifths : 0;
+    T = target(); describe();
+    const end = { pos: T.all.map(n => n.at), from: T.scale[0].at, heads: T.scale.map(n => n.d), sig: 1 };
+    const put = s => { shown = s; drawRow(s); drawStave(s); light(lit); };
+    if (!glide || !was || still.matches) { put(end); return; }
+    const t0 = performance.now(), sigFrom = sigWas === T.fifths ? 1 : 0;
+    const tick = now => {
+      const t = Math.max(0, Math.min(1, (now - t0) / GLIDE)), e = t * t * (3 - 2 * t), mix = (a, b) => a + (b - a) * e;
+      put({ pos: end.pos.map((p, i) => mix(was.pos[i], p)), from: mix(was.from, end.from), heads: end.heads.map((h, i) => mix(was.heads[i], h)), sig: mix(sigFrom, 1) });
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    tick(t0);
+  }
+
+  function describe() {
+    const m = MODES[mode], home = T.scale[0].name, n = T.sig.length, names = T.sig.map(s => s.name);
+    const list = n > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[n - 1] : names[0];
+    // The major key with this signature starts on a letter as far below home as the mode's place in the list
+    const parent = T.names[(T.home - mode + 7) % 7] + ' major';
+    $('what').innerHTML = '<b>' + home + ' ' + m.name + '</b>. ' + (view === 'notes'
+      ? 'The white keys from ' + home + ' to ' + home + '. The notes are ' + (mode ? 'still ' : '') + 'those of C major, so the signature is ' + (mode ? 'still ' : '') + 'empty.'
+      : !n ? 'This is C major, so the signature is empty.' : 'It has ' + n + (T.fifths > 0 ? ' sharp' : ' flat') + (n > 1 ? 's' : '') + ', <b>' + list + '</b>: the same signature as <b>' + parent + '</b>.');
+    $('sound').textContent = !m.diff.length ? 'This is the ' + (m.like === 'major' ? 'major' : 'natural minor') + ' scale.'
+      : 'It sounds like a ' + m.like + ' scale with a ' + m.how + ' ' + m.diff.map(d => ORDINAL[d] + ' (' + T.scale[d - 1].name + ')').join(' and ') + '.';
+    const notes = T.scale.map(s => s.name).join(', ');
+    row.setAttribute('aria-label', home + ' ' + m.name + ', marked out on two octaves of piano keys. Gaps between its notes, in keys: ' + T.scale.slice(1).map((s, i) => s.at - T.scale[i].at).join(', ') + '. Click a note to hear it');
+    stave.setAttribute('aria-label', 'Treble stave. Key signature: ' + (list || 'empty') + '. Notes: ' + notes + '.');
+  }
+
+  // ── Controls ──
+  $('modes').innerHTML = MODES.map((m, i) => '<button class="chip" data-v="' + i + '" aria-pressed="' + !i + '">' + m.name + '<small>' + (i === 0 ? 'major' : i === 5 ? 'natural minor' : m.like + '-like') + '</small></button>').join('');
+  DAW.chips($('modes'), v => { mode = +v; draw(true); });
+  DAW.chips($('view'), v => { view = v; draw(true); });
+  row.addEventListener('click', e => {
+    const at = Math.floor((e.clientX - row.getBoundingClientRect().left) / CW), n = T.all.find(n => n.at === at);
+    if (n) DAW.note(SOUND, 60 + n.at, DAW.ctx().currentTime + 0.01, 0.35);
+  });
+
+  // ── Playback: up the mode and back down, with home sounding low on every beat ──
+  const clock = DAW.Clock({ bpm: 90, steps: 32, onStep(step, t) {
+    if (step % 4 === 0) DAW.note(LOW, 60 + T.scale[0].at, t, clock.stepDur() * 3.6);
+    if (step % 2) return;
+    const i = step < 16 ? step / 2 : 15 - step / 2;
+    DAW.note(SOUND, 60 + T.scale[i].at, t, clock.stepDur() * 1.84);
+    DAW.at(t, () => { if (clock.running) light(i); });
+  }});
+  playBtn.addEventListener('click', () => {
+    if (clock.running) { clock.stop(); light(null); } else clock.start();
+    playBtn.innerHTML = clock.running ? '&#9632; Stop' : '&#9654; Play';
+    playBtn.setAttribute('aria-pressed', clock.running);
+  });
+
+  new ResizeObserver(() => {
+    const w = Math.floor(row.clientWidth);
+    if (!w || w === W) return;
+    W = w; CW = W / 24; SP = Math.max(6.5, Math.min(10, W / 68)); LX = 9.2 * SP; draw();
+  }).observe(row);
+  DAW.fit();
+}
+</script>
+</body>
+</html>
