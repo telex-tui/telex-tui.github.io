@@ -13,6 +13,7 @@
   .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; min-height: 32px; }
   .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--orange); }
   .ink { fill: var(--text); } .mark { fill: var(--orange); } .cancel { fill: var(--accent); } .soft { fill: var(--muted); }
+  #kindRow[hidden] { display: none; }
   .goal .mark { fill: none; }
 </style>
 </head>
@@ -36,6 +37,14 @@
       <button class="chip" data-v="minor">Minor</button>
     </span>
   </div>
+  <div class="row" id="kindRow">
+    <span class="lbl">Minor scale</span>
+    <span class="chips" id="kind">
+      <button class="chip" data-v="natural">Natural</button>
+      <button class="chip" data-v="harmonic">Harmonic</button>
+      <button class="chip" data-v="melodic">Melodic</button>
+    </span>
+  </div>
   <svg id="grid" role="img" aria-label="Note grid: one octave of the key up the side, sixteen steps across. Click to add a note, drag right to lengthen it, click a note to remove it"></svg>
   <div class="row">
     <label class="check"><input type="checkbox" id="useSig"> Use a key signature</label>
@@ -45,9 +54,10 @@
   <fieldset class="goals">
     <legend>Try this</legend>
     <div class="goal" id="g1"><span class="mark">○</span><span>Tick the box and watch where the marks go.</span></div>
-    <div class="goal" id="g2"><span class="mark">○</span><span>With the box ticked, add a note from a dark row, outside the key. It still gets its own mark.</span></div>
+    <div class="goal" id="g2"><span class="mark">○</span><span>With the box ticked, add a note that still gets its own mark.</span></div>
     <div class="goal" id="g3"><span class="mark">○</span><span>Find a key that uses flats.</span></div>
     <div class="goal" id="g4"><span class="mark">○</span><span>C major has no sharps or flats. Find the minor key that has none either.</span></div>
+    <div class="goal" id="g5"><span class="mark">○</span><span>With the box ticked, play a harmonic minor scale. One note keeps its mark.</span></div>
   </fieldset>
 </div>
 <script src="../learn-daw/daw.js"></script>
@@ -65,12 +75,16 @@
     minor: ['B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯', 'G♯', 'D♯']
   };
   const SCALE = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
-  // Which letter a note outside the key borrows: degrees above the key note, by semitones.
+  // The minor scales share a signature. Harmonic raises the seventh; melodic raises the sixth and
+  // seventh going up and not coming down, so both versions of those two notes belong to it.
+  const MINOR = { natural: SCALE.minor, harmonic: [0, 2, 3, 5, 7, 8, 11], melodic: [0, 2, 3, 5, 7, 8, 9, 10, 11] };
+  const scaleNotes = () => state.mode === 'minor' ? MINOR[state.kind] : SCALE.major;
+  // Which letter a note outside the signature borrows: degrees above the key note, by semitones.
   const OUTSIDE = { major: { 1: 0, 3: 2, 6: 3, 8: 5, 10: 6 }, minor: { 1: 1, 4: 2, 6: 3, 9: 5, 11: 6 } };
   // Where each mark of the signature sits in the treble clef, in the order they are added.
   const SHARPS = { order: 'FCGDAEB', at: [38, 35, 39, 36, 33, 37, 34] };
   const FLATS = { order: 'BEADGCF', at: [34, 37, 33, 36, 32, 35, 31] };
-  const MARK = { '1': 'sharp', '-1': 'flat', '0': 'natural' }, SIGN = { '1': '♯', '-1': '♭', '0': '' };
+  const MARK = { '2': 'doubleSharp', '1': 'sharp', '-1': 'flat', '0': 'natural' }, SIGN = { '2': '×', '1': '♯', '-1': '♭', '0': '' };
 
   // Notes are kept as semitones above the key note, so the tune moves with the key.
   const PRESETS = {
@@ -82,12 +96,32 @@
   const swapThirds = o => ({ 3: 4, 4: 3, 8: 9, 9: 8, 10: 11, 11: 10 })[o] ?? o;   // major ↔ minor
 
   const KEY = 'stave-v1';
-  const notesFrom = name => PRESETS[name].map(([step, len, o]) => ({ step, len, off: state && state.mode === 'minor' && name !== 'clear' ? swapThirds(o) : o }));
-  let state = null;
-  state = { fifths: 2, mode: 'major', useSig: false, notes: notesFrom('scale') };
+  // Fit the sixths and sevenths of a minor tune to one of the three scales.
+  function fitMinor(notes, kind) {
+    const inOrder = notes.slice().sort((a, b) => a.step - b.step), was = inOrder.map(n => n.off);
+    inOrder.forEach((n, i) => {
+      const sixth = was[i] === 8 || was[i] === 9, seventh = was[i] === 10 || was[i] === 11;
+      if (!sixth && !seventh) return;
+      // Going up means the next different note is higher; for the last note, that the one before was lower.
+      const next = was.slice(i + 1).find(o => o !== was[i]), prev = was.slice(0, i).reverse().find(o => o !== was[i]);
+      const up = next !== undefined ? next > was[i] : prev !== undefined && prev < was[i];
+      const raise = kind === 'melodic' ? up : kind === 'harmonic' && seventh;
+      n.off = (sixth ? 8 : 10) + (raise ? 1 : 0);
+    });
+    return notes;
+  }
+  const UP_DOWN = [0, 2, 3, 5, 7, 9, 11, 12, 10, 8, 7, 5, 3, 2, 0].map((o, i) => [i, i === 14 ? 2 : 1, o]);
+  function notesFrom(name) {
+    const minor = state.mode === 'minor', list = name === 'scale' && minor && state.kind === 'melodic' ? UP_DOWN : PRESETS[name];
+    const notes = list.map(([step, len, o]) => ({ step, len, off: minor && list !== UP_DOWN ? swapThirds(o) : o }));
+    return minor ? fitMinor(notes, state.kind) : notes;
+  }
+  // from: the starting tune, until you edit it
+  let state = { fifths: 2, mode: 'major', kind: 'natural', useSig: false, from: 'scale', notes: [] };
+  state.notes = notesFrom('scale');
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.notes) && TONICS[s.mode] && s.fifths >= -5 && s.fifths <= 6) state = s;
+    if (s && Array.isArray(s.notes) && TONICS[s.mode] && s.fifths >= -5 && s.fifths <= 6) state = { ...s, kind: MINOR[s.kind] ? s.kind : 'natural' };
   } catch (e) { /* storage blocked or bad data: start fresh */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* not saved */ } };
 
@@ -108,14 +142,14 @@
     if (degree >= 0) { letter = (K.tonic + degree) % 7; alter = K.alter[letter]; }
     else {
       letter = (K.tonic + OUTSIDE[state.mode][off]) % 7;
-      alter = [-1, 0, 1].find(a => fits(letter, a));
-      // No double sharps or flats here, and no E♯ or C♭ where F or B will do,
-      // except the raised seventh of a minor key, which is always written on the seventh letter.
-      const plain = PC.indexOf(pc), seventh = state.mode === 'minor' && off === 11;
-      if (alter === undefined || (alter && plain >= 0 && !seventh)) { letter = plain; alter = 0; }
+      alter = [-1, 0, 1, 2].find(a => fits(letter, a));
+      // No double sharps or flats, and no E♯ or C♭ where F or B will do, except for the raised sixth
+      // and seventh of a minor scale, which always keep the letter of the note they raise.
+      const plain = PC.indexOf(pc), raised = state.mode === 'minor' && (off === 9 || off === 11);
+      if (alter === undefined || (alter && plain >= 0 && !raised)) { letter = plain; alter = 0; }
     }
     const d = (Math.floor((midi - alter) / 12) - 1) * 7 + letter;   // C4 is 28, E4 (bottom line) is 30
-    return { midi, letter, alter, d, inKey: degree >= 0, name: LETTERS[letter] + SIGN[alter] };
+    return { midi, letter, alter, d, inKey: degree >= 0, inScale: scaleNotes().includes(off % 12), name: LETTERS[letter] + SIGN[alter] };
   }
 
   // ── Layout, in pixels, shared so that each note sits under its step ──
@@ -132,10 +166,10 @@
     grid.innerHTML = ''; grid.setAttribute('viewBox', '0 0 ' + W + ' ' + H); grid.style.height = H + 'px';
     for (let i = 0; i < 16; i += 4) S('text', { x: colX(i) + 3, y: 14, 'font-size': 11, fill: 'var(--text)' }).textContent = (W < 480 ? '' : 'Beat ') + (i / 4 + 1);
     for (let off = 12; off >= 0; off--) {
-      const n = spell(off), y = rowY(off), black = DAW.isBlack(n.midi);
-      S('rect', { x: 0, y, width: LX - 4, height: RH - 1, rx: 3, fill: black ? '#1d2021' : '#d5c4a1', opacity: n.inKey ? 1 : 0.3 });
-      S('text', { x: 8, y: y + 15, 'font-size': 12.5, fill: black || !n.inKey ? 'var(--text)' : '#1d2021', opacity: n.inKey ? 1 : 0.7 }).textContent = n.name;
-      for (let i = 0; i < 16; i++) S('rect', { x: colX(i), y, width: CW - 1, height: RH - 1, fill: !n.inKey ? '#1d2021' : i >> 2 & 1 ? '#3c3836' : 'var(--code)' });
+      const n = spell(off), y = rowY(off);
+      if (n.inScale) S('rect', { x: 0.75, y: y + 1.25, width: LX - 6, height: RH - 3.5, rx: 4, fill: 'none', stroke: 'var(--text)', 'stroke-width': 1.5 });
+      S('text', { x: 8, y: y + 15, 'font-size': 12.5, fill: n.inScale ? 'var(--text)' : 'var(--muted)' }).textContent = n.name;
+      for (let i = 0; i < 16; i++) S('rect', { x: colX(i), y, width: CW - 1, height: RH - 1, fill: !n.inScale ? '#1d2021' : i >> 2 & 1 ? '#3c3836' : 'var(--code)' });
     }
     for (let i = 0; i <= 16; i += 4) S('line', { x1: colX(i) - 0.5, x2: colX(i) - 0.5, y1: HY, y2: H, stroke: 'var(--muted)' });
     state.notes.forEach(n => S('rect', { x: colX(n.step) + 1, y: rowY(n.off) + 2, width: n.len * CW - 3, height: RH - 5, rx: 4, fill: 'var(--purple)', stroke: '#ebc6d0' }));
@@ -250,9 +284,16 @@
     const n = K.sig.length, kind = state.fifths > 0 ? 'sharp' : 'flat';
     const names = K.sig.map(m => LETTERS[m.letter] + SIGN[m.alter]);
     const list = n > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[n - 1] : names[0];
-    $('keyText').innerHTML = '<b>' + K.name + '</b> has ' + (n ? n + ' ' + kind + (n > 1 ? 's' : '') + ': <b>' + list + '</b>.' : '<b>no sharps or flats</b>, so its key signature is empty.') +
+    $('keyText').innerHTML = '<b>' + K.name + '</b> has ' + (n ? n + ' ' + kind + (n > 1 ? 's' : '') + ': <b>' + list + '</b>.' : '<b>no sharps or flats</b>, so its key signature is empty.') + minorText() +
       (notes.length ? ' This bar has <b>' + (marks || 'no') + '</b> mark' + (marks === 1 ? '' : 's') + ' beside its notes.' : '');
     stave.setAttribute('aria-label', 'Treble stave. ' + K.name + (state.useSig ? ', with a key signature' : ', with no key signature') + '. Notes: ' + (said.join(', ') || 'none') + '. Marks beside notes: ' + marks + '.');
+  }
+
+  function minorText() {
+    if (state.mode !== 'minor' || state.kind === 'natural') return '';
+    const pair = (a, b) => '<b>' + spell(a).name + '</b> to <b>' + spell(b).name + '</b>';
+    return state.kind === 'harmonic' ? ' The harmonic scale raises the seventh, ' + pair(10, 11) + ', and the signature leaves that out.'
+      : ' Going up, the melodic scale raises the sixth and seventh, ' + pair(8, 9) + ' and ' + pair(10, 11) + '. Coming down, it doesn\'t. The signature leaves that out.';
   }
 
   function goals() {
@@ -260,7 +301,8 @@
     if (state.useSig && state.notes.some(n => !spell(n.off).inKey) && done.added) done.g2 = true;
     if (state.fifths < 0) done.g3 = true;
     if (state.mode === 'minor' && state.fifths === 0) done.g4 = true;
-    ['g1', 'g2', 'g3', 'g4'].forEach(g => DAW.goal($(g), done[g]));
+    if (state.useSig && state.mode === 'minor' && state.kind === 'harmonic' && state.notes.some(n => n.off === 11)) done.g5 = true;
+    ['g1', 'g2', 'g3', 'g4', 'g5'].forEach(g => DAW.goal($(g), done[g]));
   }
   const done = {};
   function draw() { setKey(); drawGrid(); drawStave(); goals(); }
@@ -294,10 +336,12 @@
     const marked = places.notes.some(p => p.step === step);
     let t;
     if (s.inKey && marked && !(s.alter && !state.useSig)) t = 'An earlier note in this bar changed ' + bare + ', so this one is marked to change it back.';
+    else if (!s.inKey && s.inScale) t = 'It is the raised ' + (off === 9 ? 'sixth' : 'seventh') + ' of the ' + state.kind + ' scale. The signature doesn\'t cover it, so it has its own mark.';
     else if (!s.inKey) t = state.useSig && own && !s.alter ? 'It is outside ' + K.name + '. The signature makes every ' + bare + ' ' + bare + SIGN[own] + ', so a natural sign (♮) cancels it for this note.'
       : 'It is outside ' + K.name + ', so it needs its own mark' + (s.alter || state.useSig ? '.' : ' once the other marks move to the signature.');
     else if (!s.alter) t = 'It is in ' + K.name + ' and needs no mark.';
     else t = state.useSig ? 'The signature already says so, so there is no mark beside it.' : 'With no signature, it needs its mark beside it.';
+    if (s.inKey && !s.inScale) t = 'The harmonic scale uses ' + spell(11).name + ' instead, but the signature still covers this one.';
     $('noteText').innerHTML = '<b>' + s.name + '</b>. ' + t;
   }
   function hear(off, step) { DAW.note(SOUND, K.low + off, DAW.ctx().currentTime + 0.01, 0.3); tell(off, step); }
@@ -312,10 +356,10 @@
     if (p.x < LX) { hear(p.off); return; }
     if (p.col > 15) return;
     const hit = state.notes.find(n => n.off === p.off && p.col >= n.step && p.col < n.step + n.len);
-    if (hit) { state.notes = state.notes.filter(n => n !== hit); $('noteText').textContent = ''; changed(); return; }
+    if (hit) { state.notes = state.notes.filter(n => n !== hit); state.from = null; $('noteText').textContent = ''; changed(); return; }
     drag = { step: p.col, len: 1, off: p.off };
     if (!spell(p.off).inKey) done.added = true;
-    state.notes.push(drag); clearOverlaps(drag);
+    state.from = null; state.notes.push(drag); clearOverlaps(drag);
     grid.setPointerCapture(e.pointerId);
     draw(); hear(p.off, p.col);
   });
@@ -334,6 +378,8 @@
     $('keys').innerHTML = TONICS[state.mode].map((n, i) => '<button class="chip" data-v="' + (i - 5) + '" aria-pressed="' + (i - 5 === state.fifths) + '">' + n + '</button>').join('');
     DAW.chips($('keys'), v => { state.fifths = +v; $('noteText').textContent = ''; changed(); });
     $('mode').querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.mode));
+    $('kind').querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.kind));
+    $('kindRow').hidden = state.mode !== 'minor';
   }
   DAW.chips($('mode'), v => {
     if (v === state.mode) return;
@@ -341,11 +387,21 @@
     let f = state.fifths + (v === 'minor' ? -3 : 3);
     if (f < -5) f += 12; if (f > 6) f -= 12;
     state.mode = v; state.fifths = f;
-    state.notes.forEach(n => { n.off = swapThirds(n.off); });
+    if (state.from) state.notes = notesFrom(state.from);
+    else {
+      if (v === 'major') fitMinor(state.notes, 'natural');
+      state.notes.forEach(n => { n.off = swapThirds(n.off); });
+      if (v === 'minor') fitMinor(state.notes, state.kind);
+    }
     $('noteText').textContent = ''; keyChips(); changed();
   });
+  DAW.chips($('kind'), v => {
+    state.kind = v;
+    if (state.from) state.notes = notesFrom(state.from); else fitMinor(state.notes, v);
+    $('noteText').textContent = ''; changed();
+  });
   $('presets').querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
-    state.notes = notesFrom(b.dataset.v); $('noteText').textContent = HINT; changed();
+    state.from = b.dataset.v; state.notes = notesFrom(state.from); $('noteText').textContent = HINT; changed();
   }));
 
   // ── Playback ──
