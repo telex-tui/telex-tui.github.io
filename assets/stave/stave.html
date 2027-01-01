@@ -165,7 +165,10 @@
   const rowY = off => HY + (12 - off) * RH;
   const colX = s => LX + s * CW;
 
-  let gridHead, staveHead;
+  let gridHead, staveHead, gridNotes = [];
+  // Redrawing replaces the playhead, so carry its place over.
+  const keepHead = (old, el) => { if (old && clock.running) ['x', 'visibility'].forEach(a => el.setAttribute(a, old.getAttribute(a))); return el; };
+  const inOrder = () => state.notes.slice().sort((a, b) => a.step - b.step);
   function drawGrid() {
     const S = (t, a) => DAW.svg(t, a, grid);
     const H = HY + 13 * RH;
@@ -178,8 +181,8 @@
       for (let i = 0; i < 16; i++) S('rect', { x: colX(i), y, width: CW - 1, height: RH - 1, fill: !n.inScale ? '#1d2021' : i >> 2 & 1 ? '#3c3836' : 'var(--code)' });
     }
     for (let i = 0; i <= 16; i += 4) S('line', { x1: colX(i) - 0.5, x2: colX(i) - 0.5, y1: HY, y2: H, stroke: 'var(--muted)' });
-    state.notes.forEach(n => S('rect', { x: colX(n.step) + 1, y: rowY(n.off) + 2, width: n.len * CW - 3, height: RH - 5, rx: 4, fill: 'var(--purple)', stroke: '#ebc6d0' }));
-    gridHead = S('rect', { x: LX, y: HY, width: CW - 1, height: H - HY, fill: 'var(--yellow)', opacity: 0.12, visibility: 'hidden', 'pointer-events': 'none' });
+    gridNotes = inOrder().map(n => S('rect', { x: colX(n.step) + 1, y: rowY(n.off) + 2, width: n.len * CW - 3, height: RH - 5, rx: 4, fill: 'var(--purple)', stroke: '#ebc6d0' }));
+    gridHead = keepHead(gridHead, S('rect', { x: LX, y: HY, width: CW - 1, height: H - HY, fill: 'var(--yellow)', opacity: 0.12, visibility: 'hidden', 'pointer-events': 'none' }));
   }
 
   // ── Stave ─────────────────────────────────────────────────────
@@ -193,9 +196,58 @@
     return out;
   }
 
-  let places;   // where every sharp and flat is drawn, for the animation
-  function drawStave() {
-    const top = 3.6 * SP, H = top + 8 * SP, y = d => top + (38 - d) * SP / 2;
+  const staveY = d => 3.6 * SP + (38 - d) * SP / 2;
+
+  // Work out where everything on the stave goes, without drawing it.
+  // Each piece of a note has: hy, the height of its head; ox, how far its stem is to the side;
+  // tip, the height of the stem's end; and k, −1 for a stem going up or 1 for one going down.
+  function layout() {
+    const y = staveY, pieces = [], rests = [], marks = [], seen = {}, said = [];
+    const notes = inOrder();
+    let at = 0;
+    const rest = (from, to) => split(from, to - from, true).forEach(r => rests.push(r));
+    notes.forEach(n => {
+      if (n.step > at) rest(at, n.step);
+      at = n.step + n.len;
+      const s = spell(n.off), given = state.useSig ? K.alter[s.letter] : 0, earlier = seen[s.d];
+      const ps = split(n.step, n.len).map(p => ({ ...p, d: s.d, hy: y(s.d), cls: s.alter ? 'mark' : 'ink', x: colX(p.step) + CW / 2 }));
+      // A mark is needed when the note differs from the signature, or from an earlier mark on its line.
+      if (s.alter !== given || (earlier !== undefined && earlier !== s.alter)) {
+        const x = ps[0].x - (ps[0].v === 16 ? 2.1 : 1.85) * SP + (s.alter ? 0 : 0.2 * SP);
+        marks.push({ x, y: y(s.d), piece: pieces.length, step: n.step, letter: s.letter, alter: s.alter, inKey: s.inKey });
+        seen[s.d] = s.alter;
+      }
+      said.push(s.name);
+      ps.forEach((p, i) => { p.tie = i < ps.length - 1; pieces.push(p); });
+    });
+    if (at < 16) rest(at, 16);
+
+    // Stems: short notes that touch inside one beat share a beam
+    const groups = [];
+    pieces.forEach((p, i) => {
+      const q = pieces[i - 1];
+      if (q && q.v < 4 && p.v < 4 && q.step + q.v === p.step && q.step >> 2 === p.step >> 2) groups[groups.length - 1].push(i);
+      else groups.push([i]);
+    });
+    groups.forEach(ids => {
+      const g = ids.map(i => pieces[i]), first = g[0], last = g[g.length - 1];
+      const far = g.reduce((a, p) => Math.abs(p.d - 34) > Math.abs(a.d - 34) ? p : a), k = far.d < 34 ? -1 : 1;
+      let slope = 0, base = first.hy + k * 3.5 * SP;
+      if (g.length > 1) {
+        slope = Math.max(-SP, Math.min(SP, last.hy - first.hy)) / (last.x - first.x);
+        // Slide the beam out until the shortest stem is long enough
+        const ends = g.map(p => p.hy + k * 3 * SP - slope * (p.x - first.x));
+        base = k < 0 ? Math.min(...ends) : Math.max(...ends);
+      }
+      g.forEach(p => { p.k = k; p.ox = -k * 0.53 * SP; p.tip = base + slope * (p.x - first.x); });
+    });
+    return { pieces, groups, rests, marks, said, key: K.name, sig: state.useSig, W };
+  }
+
+  // Draw a layout. While notes are gliding, was is the layout they left and e goes from 0 to 1.
+  let places, shown = null;   // places: every sharp and flat, for the animation. shown: what is on screen
+  function drawStave(L, was, e) {
+    const y = staveY, H = 11.6 * SP, mix = (a, b) => a + (b - a) * e;
     const S = (t, a) => DAW.svg(t, a, stave);
     const glyph = (name, x, yy, cls) => S('path', { d: GLYPHS[name], class: cls || 'ink', transform: 'translate(' + x + ' ' + yy + ') scale(' + SP + ')' });
     const line = (x1, y1, x2, y2, w, c) => S('line', { x1, y1, x2, y2, stroke: c || 'var(--text)', 'stroke-width': w });
@@ -210,73 +262,49 @@
     K.sig.forEach((m, i) => {
       const p = { x: sigX + i * gap, y: y(m.d) };
       places.sig[m.letter] = p;
-      if (state.useSig) p.el = glyph(MARK[m.alter], p.x, p.y, 'mark');
+      if (!state.useSig) return;
+      p.el = glyph(MARK[m.alter], p.x, p.y, 'mark');
+      if (was && was.key !== L.key) p.el.setAttribute('opacity', e);
     });
     if (!state.useSig && K.sig.length) S('rect', { x: sigX - 0.3 * SP, y: y(40.4), width: K.sig.length * gap + 0.6 * SP, height: 6.4 * SP, rx: 4, fill: 'none', stroke: 'var(--orange)', 'stroke-dasharray': '3 4', opacity: 0.7 });
 
-    // Notes, each split into tied pieces, with its mark if it needs one
-    const notes = state.notes.slice().sort((a, b) => a.step - b.step), pieces = [], seen = {}, said = [];
-    let at = 0, marks = 0;
-    const rests = (from, to) => split(from, to - from, true).forEach(r => {
-      const g = { 16: 'r1', 8: 'r2', 4: 'r4', 2: 'r8', 1: 'r16' }[r.v], x = r.v === 16 ? (LX + W) / 2 : colX(r.step) + CW / 2;
-      glyph(g, x - 0.55 * SP, y(r.v === 16 ? 36 : 34), 'soft');
+    L.rests.forEach(r => {
+      const x = r.v === 16 ? (LX + W) / 2 : colX(r.step) + CW / 2;
+      glyph({ 16: 'r1', 8: 'r2', 4: 'r4', 2: 'r8', 1: 'r16' }[r.v], x - 0.55 * SP, y(r.v === 16 ? 36 : 34), 'soft');
     });
-    notes.forEach(n => {
-      if (n.step > at) rests(at, n.step);
-      at = n.step + n.len;
-      const s = spell(n.off), given = state.useSig ? K.alter[s.letter] : 0, earlier = seen[s.d];
-      // A mark is needed when the note differs from the signature, or from an earlier mark on its line.
-      const needs = s.alter !== given || (earlier !== undefined && earlier !== s.alter);
-      const ps = split(n.step, n.len).map(p => ({ ...p, d: s.d, cls: s.alter ? 'mark' : 'ink', x: colX(p.step) + CW / 2 }));
-      if (needs) {
-        const p = { x: ps[0].x - (ps[0].v === 16 ? 2.1 : 1.85) * SP, y: y(s.d), step: n.step, letter: s.letter, alter: s.alter, inKey: s.inKey };
-        if (!s.alter) p.x += 0.2 * SP;
-        p.el = glyph(MARK[s.alter], p.x, p.y, s.alter ? 'mark' : 'cancel');
-        places.notes.push(p); marks++; seen[s.d] = s.alter;
-      }
-      said.push(s.name);
-      ps.forEach((p, i) => { p.tie = i < ps.length - 1; pieces.push(p); });
-    });
-    if (at < 16) rests(at, 16);
 
-    // Stems: short notes that touch inside one beat share a beam
-    const groups = [];
-    pieces.forEach((p, i) => {
-      const q = pieces[i - 1];
-      if (q && q.v < 4 && p.v < 4 && q.step + q.v === p.step && q.step >> 2 === p.step >> 2) groups[groups.length - 1].push(p);
-      else groups.push([p]);
+    const now = L.pieces.map((p, i) => {
+      const o = was ? was.pieces[i] : p;
+      return { ...p, hy: mix(o.hy, p.hy), ox: mix(o.ox, p.ox), tip: mix(o.tip, p.tip), k: mix(o.k, p.k) };
     });
-    groups.forEach(g => {
-      const far = g.reduce((a, p) => Math.abs(p.d - 34) > Math.abs(a.d - 34) ? p : a), up = far.d < 34, k = up ? -1 : 1;
-      const sx = p => p.x + (up ? 0.53 : -0.53) * SP, first = g[0], last = g[g.length - 1];
-      let slope = 0, base = 0;
-      if (g.length > 1) {
-        const rise = Math.max(-SP, Math.min(SP, y(last.d) - y(first.d)));
-        slope = rise / (sx(last) - sx(first));
-        // Slide the beam out until the shortest stem is long enough
-        const ends = g.map(p => y(p.d) + k * 3 * SP - slope * (sx(p) - sx(first)));
-        base = up ? Math.min(...ends) : Math.max(...ends);
-      }
-      const tip = p => g.length > 1 ? base + slope * (sx(p) - sx(first)) : y(p.d) + k * 3.5 * SP;
+    L.marks.forEach(m => {
+      const p = { ...m };
+      p.el = glyph(MARK[m.alter], m.x, now[m.piece].hy, m.alter ? 'mark' : 'cancel');
+      // A mark that was not there before fades in
+      if (was && !was.marks.some(o => o.piece === m.piece && o.alter === m.alter)) p.el.setAttribute('opacity', e);
+      places.notes.push(p);
+    });
+    L.groups.forEach(ids => {
+      const g = ids.map(i => now[i]), first = g[0], last = g[g.length - 1], sx = p => p.x + p.ox;
       g.forEach((p, i) => {
-        for (let d = 28; d >= p.d; d -= 2) line(p.x - 0.95 * SP, y(d), p.x + 0.95 * SP, y(d), 1.2, 'var(--muted)');
-        for (let d = 40; d <= p.d; d += 2) line(p.x - 0.95 * SP, y(d), p.x + 0.95 * SP, y(d), 1.2, 'var(--muted)');
-        const head = p.v === 16 ? 'whole' : p.v >= 8 ? 'half' : 'black';
-        glyph(head, p.x - (p.v === 16 ? 0.84 : 0.59) * SP, y(p.d), p.cls);
-        if (p.v % 3 === 0) S('circle', { cx: p.x + 1.05 * SP, cy: y(p.d % 2 ? p.d : p.d + 1), r: 0.2 * SP, class: p.cls });
-        if (p.v < 16) line(sx(p), y(p.d) + (up ? -0.17 : 0.17) * SP, sx(p), tip(p), 0.13 * SP);
-        if (g.length === 1 && p.v < 4) glyph('flag' + (p.v === 1 ? 16 : 8) + (up ? 'up' : 'down'), sx(p) - 0.06 * SP, tip(p));
+        const ledger = d => line(p.x - 0.95 * SP, y(d), p.x + 0.95 * SP, y(d), 1.2, 'var(--muted)');
+        for (let d = 28; y(d) <= p.hy + 0.01; d -= 2) ledger(d);
+        for (let d = 40; y(d) >= p.hy - 0.01; d += 2) ledger(d);
+        glyph(p.v === 16 ? 'whole' : p.v >= 8 ? 'half' : 'black', p.x - (p.v === 16 ? 0.84 : 0.59) * SP, p.hy, p.cls);
+        if (p.v % 3 === 0) S('circle', { cx: p.x + 1.05 * SP, cy: p.hy - (p.d % 2 ? 0 : SP / 2), r: 0.2 * SP, class: p.cls });
+        if (p.v < 16) line(sx(p), p.hy + p.k * 0.17 * SP, sx(p), p.tip, 0.13 * SP);
+        if (g.length === 1 && p.v < 4) glyph('flag' + (p.v === 1 ? 16 : 8) + (p.k < 0 ? 'up' : 'down'), sx(p) - 0.06 * SP, p.tip);
         if (p.tie) {
-          const q = pieces[pieces.indexOf(p) + 1], yy = y(p.d) - k * 0.75 * SP, a = p.x + 0.3 * SP, b = q.x - 0.3 * SP, h = -k * 0.8 * SP;
+          const q = now[ids[i] + 1], yy = p.hy - p.k * 0.75 * SP, a = p.x + 0.3 * SP, b = q.x - 0.3 * SP, h = -p.k * 0.8 * SP;
           S('path', { d: `M${a} ${yy}Q${(a + b) / 2} ${yy + h} ${b} ${yy}Q${(a + b) / 2} ${yy + h * 1.35} ${a} ${yy}Z`, class: 'ink' });
         }
       });
       if (g.length > 1) {
+        const k = first.k, slope = (last.tip - first.tip) / (sx(last) - sx(first)), hw = 0.065 * SP;
         const bar = (x1, x2, n) => {
-          const e = x => base + slope * (x - sx(first)) - k * n * 0.75 * SP, t = -k * 0.5 * SP;
-          S('path', { d: `M${x1} ${e(x1)}L${x2} ${e(x2)}L${x2} ${e(x2) + t}L${x1} ${e(x1) + t}Z`, class: 'ink' });
+          const end = x => first.tip + slope * (x - sx(first)) - k * n * 0.75 * SP, t = -k * 0.5 * SP;
+          S('path', { d: `M${x1} ${end(x1)}L${x2} ${end(x2)}L${x2} ${end(x2) + t}L${x1} ${end(x1) + t}Z`, class: 'ink' });
         };
-        const hw = 0.065 * SP;
         bar(sx(first) - hw, sx(last) + hw, 0);
         g.forEach((p, i) => {
           if (p.v !== 1) return;
@@ -285,14 +313,18 @@
         });
       }
     });
-    staveHead = S('rect', { x: LX, y: 0, width: CW - 1, height: H, fill: 'var(--yellow)', opacity: 0.12, visibility: 'hidden' });
+    staveHead = keepHead(staveHead, S('rect', { x: LX, y: 0, width: CW - 1, height: H, fill: 'var(--yellow)', opacity: 0.12, visibility: 'hidden' }));
+    // Notes that are still moving are where the next glide starts from
+    shown = { ...L, pieces: now };
+  }
 
-    const n = K.sig.length, kind = state.fifths > 0 ? 'sharp' : 'flat';
+  function describe(L) {
+    const n = K.sig.length, kind = state.fifths > 0 ? 'sharp' : 'flat', marks = L.marks.length;
     const names = K.sig.map(m => LETTERS[m.letter] + SIGN[m.alter]);
     const list = n > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[n - 1] : names[0];
     $('keyText').innerHTML = '<b>' + K.name + '</b> has ' + (n ? n + ' ' + kind + (n > 1 ? 's' : '') + ': <b>' + list + '</b>.' : '<b>no sharps or flats</b>, so its key signature is empty.') + minorText() +
-      (notes.length ? ' This bar has <b>' + (marks || 'no') + '</b> mark' + (marks === 1 ? '' : 's') + ' beside its notes.' : '');
-    stave.setAttribute('aria-label', 'Treble stave. ' + K.name + (state.useSig ? ', with a key signature' : ', with no key signature') + '. Notes: ' + (said.join(', ') || 'none') + '. Marks beside notes: ' + marks + '.');
+      (L.said.length ? ' This bar has <b>' + (marks || 'no') + '</b> mark' + (marks === 1 ? '' : 's') + ' beside its notes.' : '');
+    stave.setAttribute('aria-label', 'Treble stave. ' + K.name + (state.useSig ? ', with a key signature' : ', with no key signature') + '. Notes: ' + (L.said.join(', ') || 'none') + '. Marks beside notes: ' + marks + '.');
   }
 
   function minorText() {
@@ -313,11 +345,29 @@
   const done = {};
   // The starting tune stays lit until you edit it
   const lit = () => $('presets').querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.from));
-  function draw() { setKey(); drawGrid(); drawStave(); goals(); lit(); }
-  function changed() { save(); draw(); }
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), GLIDE = 500;
+  let frame = 0;
+  // With glide, the same notes slide from where they are to where the new key or scale puts them.
+  function draw(glide) {
+    cancelAnimationFrame(frame);
+    const was = shown, rowsWere = gridNotes.map(r => +r.getAttribute('y'));
+    setKey(); drawGrid();
+    const L = layout(), rows = gridNotes.map(r => +r.getAttribute('y'));
+    const same = glide === true && !still.matches && was && was.W === W && rowsWere.length === rows.length &&
+      was.pieces.length === L.pieces.length && L.pieces.every((p, i) => p.step === was.pieces[i].step && p.v === was.pieces[i].v);
+    describe(L); goals(); lit();
+    if (!same) { drawStave(L, null, 1); return; }
+    const t0 = performance.now();
+    const tick = now => {
+      const t = Math.max(0, Math.min(1, (now - t0) / GLIDE)), e = t * t * (3 - 2 * t);
+      gridNotes.forEach((r, i) => r.setAttribute('y', rowsWere[i] + (rows[i] - rowsWere[i]) * e));
+      if (t < 1) { drawStave(L, was, e); frame = requestAnimationFrame(tick); } else drawStave(L, null, 1);
+    };
+    tick(t0);
+  }
+  function changed(glide) { save(); draw(glide); }
 
   // Slide the marks between the notes and the signature
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
   function toggle(on) {
     const before = places;
     state.useSig = on; changed();
@@ -387,7 +437,7 @@
   const HINT = 'Click in the grid to add a note, and drag right to make it longer.';
   const press = (id, v) => $(id).querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v)));
   $('keys').innerHTML = KEYS.major.map((k, i) => '<button class="chip" data-v="' + i + '"></button>').join('');
-  DAW.chips($('keys'), i => { state.fifths = KEYS[state.mode][i][1]; $('noteText').textContent = ''; changed(); });
+  DAW.chips($('keys'), i => { state.fifths = KEYS[state.mode][i][1]; $('noteText').textContent = ''; changed(true); });
   function keyChips() {
     $('keys').querySelectorAll('.chip').forEach((b, i) => { b.textContent = KEYS[state.mode][i][0]; });
     $('kind').querySelectorAll('.chip').forEach(b => { b.disabled = state.mode !== 'minor'; });
@@ -397,18 +447,19 @@
     if (v === state.mode) return;
     const i = keyAt();   // stay on the same piano key
     state.mode = v; state.fifths = KEYS[v][i][1];
+    if (v === 'minor') state.kind = 'natural';   // always start from the plain scale
     if (state.from) state.notes = notesFrom(state.from);
     else {
       if (v === 'major') fitMinor(state.notes, 'natural');
       state.notes.forEach(n => { n.off = swapThirds(n.off); });
       if (v === 'minor') fitMinor(state.notes, state.kind);
     }
-    $('noteText').textContent = ''; keyChips(); changed();
+    $('noteText').textContent = ''; keyChips(); changed(true);
   });
   DAW.chips($('kind'), v => {
     state.kind = v;
     if (state.from) state.notes = notesFrom(state.from); else fitMinor(state.notes, v);
-    $('noteText').textContent = ''; changed();
+    $('noteText').textContent = ''; changed(true);
   });
   $('presets').querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
     state.from = b.dataset.v; state.down = state.from === 'down'; state.notes = notesFrom(state.from); $('noteText').textContent = HINT; changed();
