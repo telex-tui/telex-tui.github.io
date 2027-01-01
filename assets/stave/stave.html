@@ -16,8 +16,8 @@
   .check.extra { font-size: 13px; color: var(--muted); }
   .check.extra input { width: 15px; height: 15px; accent-color: var(--accent); }
   .ink { fill: var(--text); } .mark { fill: var(--orange); } .cancel { fill: var(--accent); } .soft { fill: var(--muted); }
-  .readout { min-height: 104px; }   /* room for the longest text, so the list below stays put */
-  @media (max-width: 480px) { .readout { min-height: 164px; } }
+  .readout { min-height: 124px; }   /* room for the longest text, so the list below stays put */
+  @media (max-width: 480px) { .readout { min-height: 196px; } }
   .goal .mark { fill: none; }
 </style>
 </head>
@@ -88,8 +88,6 @@
   // seventh going up, and comes down as the natural scale.
   const MINOR = { natural: SCALE.minor, harmonic: [0, 2, 3, 5, 7, 8, 11], melodic: [0, 2, 3, 5, 7, 9, 11] };
   const scaleNotes = () => state.mode === 'major' ? SCALE.major : state.kind === 'melodic' && state.down ? SCALE.minor : MINOR[state.kind];
-  // Which letter a note outside the signature borrows: degrees above the key note, by semitones.
-  const OUTSIDE = { major: { 1: 0, 3: 2, 6: 3, 8: 5, 10: 6 }, minor: { 1: 1, 4: 2, 6: 3, 9: 5, 11: 6 } };
   // Where each mark of the signature sits in the treble clef, in the order they are added.
   const SHARPS = { order: 'FCGDAEB', at: [38, 35, 39, 36, 33, 37, 34] };
   const FLATS = { order: 'BEADGCF', at: [34, 37, 33, 36, 32, 35, 31] };
@@ -152,12 +150,13 @@
     let letter, alter;
     if (degree >= 0) { letter = (K.tonic + degree) % 7; alter = K.alter[letter]; }
     else {
-      letter = (K.tonic + OUTSIDE[state.mode][off]) % 7;
-      alter = [-1, 0, 1, 2].find(a => fits(letter, a));
-      // No double sharps or flats, and no E♯ or C♭ where F or B will do, except for the raised sixth
-      // and seventh of a minor scale, which always keep the letter of the note they raise.
-      const plain = PC.indexOf(pc), raised = state.mode === 'minor' && (off === 9 || off === 11);
-      if (alter === undefined || (alter && plain >= 0 && !raised)) { letter = plain; alter = 0; }
+      // The raised sixth and seventh of a minor scale keep the letter of the note they raise, even
+      // when that puts a sharp in a key with flats: the seventh of D minor is C♯, never D♭.
+      // Any other outside note is natural on a white key. On a black key it matches the signature:
+      // flats in a flat key, sharps in the rest.
+      const raised = state.mode === 'minor' && (off === 9 || off === 11), dir = state.fifths < 0 ? -1 : 1;
+      if (raised) { letter = (K.tonic + (off === 9 ? 5 : 6)) % 7; alter = [-1, 0, 1, 2].find(a => fits(letter, a)); }
+      else { alter = PC.includes(pc) ? 0 : dir; letter = PC.indexOf(pc - alter); }
     }
     const d = (Math.floor((midi - alter) / 12) - 1) * 7 + letter;   // C4 is 28, E4 (bottom line) is 30
     return { midi, letter, alter, d, inKey: degree >= 0, inScale: scaleNotes().includes(off % 12), name: LETTERS[letter] + SIGN[alter] };
@@ -411,6 +410,13 @@
   }
   $('useSig').addEventListener('change', e => toggle(e.target.checked));
 
+  // The other name for the same piano key, or nothing for a plain white key
+  function alsoCalled(s) {
+    if (!s.alter) return '';
+    const pc = s.midi % 12, white = PC.indexOf(pc);
+    return white >= 0 ? LETTERS[white] : s.alter > 0 ? LETTERS[PC.indexOf(pc + 1)] + '♭' : LETTERS[PC.indexOf(pc - 1)] + '♯';
+  }
+
   // step is the note's place in the grid, or left out when only its name was clicked
   function tell(off, step) {
     const s = spell(off), bare = LETTERS[s.letter], own = K.alter[s.letter];
@@ -426,7 +432,8 @@
     if (s.inKey && !s.inScale) t = (melodic ? 'Going up, the melodic scale' : 'The harmonic scale') + ' uses ' + spell(off + 1).name + ' instead. ' +
       (marked && state.useSig ? 'This one is marked to change back an earlier note.' : 'The key signature covers this one.');
     else if (melodic && state.down && (off === 9 || off === 11)) t = 'Coming down, the melodic scale uses ' + spell(off - 1).name + ' instead. This is the version for going up, and the signature doesn\'t cover it.';
-    $('noteText').innerHTML = '<b>' + s.name + '</b>. ' + t;
+    const also = alsoCalled(s);
+    $('noteText').innerHTML = '<b>' + s.name + '</b>. ' + t + (also ? ' Same piano key as ' + also + '.' : '');
   }
   function hear(off, step) { DAW.note(SOUND, K.low + off, DAW.ctx().currentTime + 0.01, 0.3); tell(off, step); }
 
