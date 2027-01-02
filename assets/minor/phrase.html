@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>One phrase, one key</title>
+<link rel="stylesheet" href="../learn-daw/daw.css">
+<style>
+  .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  .go { min-width: 84px; }
+  svg { margin-top: 10px; }
+  .readout { min-height: 62px; }
+  @media (max-width: 560px) { .readout { min-height: 144px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row">
+    <button class="go" id="play" aria-pressed="false">&#9654; Play</button>
+    <span class="chips" id="pick">
+      <button class="chip" data-v="mixed" aria-pressed="true">All three forms</button>
+      <button class="chip" data-v="natural" aria-pressed="false">Natural only</button>
+    </span>
+  </div>
+  <svg id="roll" role="img"></svg>
+  <div class="readout" aria-live="polite"><p id="what"></p><p id="more"></p></div>
+</div>
+<script src="../learn-daw/daw.js"></script>
+<script src="minor.js"></script>
+<script>
+{
+  const $ = DAW.$, svg = $('roll'), M = MINOR;
+  // Beat, length in beats, pitch. The two notes marked up are the sixth and seventh that change.
+  const TUNE = [[0, 1, 72], [1, 1, 70], [2, 1, 68], [3, 1, 67], [4, 1, 65], [5, 1, 67], [6, 1, 68], [7, 1, 65], [8, 2, 67], [10, 1, 68, 'up'], [11, 1, 70, 'up'], [12, 4, 72]];
+  const NAMES = { 65: 'F', 67: 'G', 68: 'A♭', 69: 'A', 70: 'B♭', 71: 'B', 72: 'C' };
+  const TEXT = {
+    mixed: ['<b>One key, C minor, using all three forms.</b> The tune falls through B♭ and A♭, then climbs through A and B.', 'The chords use the harmonic form: A♭ in Fm, then B in G7. Home is C from start to finish.'],
+    natural: ['<b>The same phrase, natural form only.</b> Two notes of the tune and one chord have changed, all in bar 3.', 'It still ends on C, and it is still in C minor. It just arrives there more gently.']
+  };
+  let mixed = true, W = 0, LX = 52, head = null;
+  const pitches = () => TUNE.map(n => n[2] + (n[3] && mixed ? 1 : 0));
+  const chords = () => [['Cm', 48, 55, 60, 63], ['Fm', 41, 56, 60, 65], mixed ? ['G7', 43, 59, 62, 65] : ['Gm7', 43, 58, 62, 65], ['Cm', 48, 55, 60, 63]];
+  const RH = 20, TOP = 28, LANES = TOP + 8 * RH + 12, LH = 24, H = LANES + 3 * LH;
+  const X = beat => LX + beat * (W - LX) / 16;
+  const glide = M.Glide(s => {
+    const S = (t, a) => DAW.svg(t, a, svg), y = m => TOP + (72 - m) * RH;
+    M.size(svg, W, H);
+    for (let m = 65; m <= 72; m++) {
+      for (let b = 0; b < 4; b++) S('rect', { x: X(b * 4), y: y(m), width: X(4) - X(0) - 2, height: RH - 1, fill: M.DARK });
+      // F♯ isn't used, so its row has no name
+      if (NAMES[m]) M.label(svg, 2, y(m) + 14, NAMES[m], { 'text-anchor': 'start', 'font-size': 12, fill: m === 72 ? 'var(--purple)' : 'var(--muted)' });
+    }
+    chords().forEach((c, b) => M.label(svg, (X(b * 4) + X(b * 4 + 4)) / 2 - 1, 18, c[0], { class: 'chord', 'font-weight': 700 }));
+    TUNE.forEach((n, i) => {
+      const m = Math.round(s[i]), w = X(n[1]) - X(0) - 4;
+      S('rect', { class: 'note', x: X(n[0]) + 1, y: y(s[i]) + 1, width: w, height: RH - 3, rx: 4, fill: m === 72 ? 'var(--purple)' : m === 68 || m === 70 ? 'var(--orange)' : m === 69 || m === 71 ? 'var(--green)' : 'var(--text)' });
+      if (w > 15) M.label(svg, X(n[0]) + 1 + w / 2, y(s[i]) + 14, NAMES[m] || '', { 'font-size': 11, 'font-weight': 700, fill: M.DARK });
+    });
+    const lane = (i, title, from, to, text, color) => {
+      const yy = LANES + i * LH;
+      if (title) M.label(svg, 2, yy + 14, title, { 'text-anchor': 'start', 'font-size': 12, fill: 'var(--muted)' });
+      S('rect', { x: X(from * 4) + 1, y: yy, width: X(to * 4) - X(from * 4) - 4, height: LH - 5, rx: 4, fill: 'none', stroke: color, 'stroke-width': 1.5 });
+      M.label(svg, (X(from * 4) + X(to * 4)) / 2 - 1, yy + 14, text, { class: 'lane', 'font-size': 12 });
+    };
+    if (mixed) { lane(0, 'Tune', 0, 2, 'natural', 'var(--orange)'); lane(0, '', 2, 3, 'melodic', 'var(--green)'); lane(1, 'Chords', 1, 3, 'harmonic', 'var(--muted)'); }
+    else { lane(0, 'Tune', 0, 3, 'natural', 'var(--orange)'); lane(1, 'Chords', 1, 3, 'natural', 'var(--orange)'); }
+    S('rect', { x: X(0) + 1, y: LANES + 2 * LH, width: X(16) - X(0) - 4, height: LH - 5, rx: 4, fill: 'var(--purple)' });
+    M.label(svg, 2, LANES + 2 * LH + 14, 'Home', { 'text-anchor': 'start', 'font-size': 12, fill: 'var(--muted)' });
+    M.label(svg, (X(0) + X(16)) / 2, LANES + 2 * LH + 14, 'C', { 'font-weight': 700, fill: M.DARK });
+    head = S('rect', { y: TOP, height: H - TOP, width: X(1) - X(0), fill: 'var(--yellow)', opacity: 0.16, visibility: 'hidden' });
+    place(beat);
+  });
+  let beat = null;
+  function place(b) { beat = b; head.setAttribute('visibility', b === null ? 'hidden' : 'visible'); if (b !== null) head.setAttribute('x', X(b)); }
+  function draw(move) {
+    glide(pitches(), move);
+    const t = TEXT[mixed ? 'mixed' : 'natural'];
+    $('what').innerHTML = t[0]; $('more').textContent = t[1];
+    svg.setAttribute('aria-label', 'Four bars in C minor. Chords: ' + chords().map(c => c[0]).join(', ') + '. Tune: ' + pitches().map(p => NAMES[p]).join(', ') + '. Home is C throughout.');
+  }
+  DAW.chips($('pick'), v => { mixed = v === 'mixed'; draw(true); });
+  M.Player($('play'), { bpm: 92, length: () => 64, onStop: () => place(null), onStep(step, t, dur, at) {
+    if (step % 4) return;
+    const b = step / 4, i = TUNE.findIndex(n => n[0] === b);
+    if (i >= 0) DAW.note(M.SOUND, pitches()[i], t, dur * 4 * TUNE[i][1] * 0.94);
+    if (b % 4 === 0) { const [, low, ...rest] = chords()[b / 4]; DAW.note(M.BASS, low, t, dur * 15); rest.forEach(m => DAW.note({ ...M.SOFT, vol: 0.35 }, m, t, dur * 15)); }
+    at(t, () => place(b));
+  } });
+  M.onWidth(svg, w => { W = w; draw(); });
+  DAW.fit();
+}
+</script>
+</body>
+</html>

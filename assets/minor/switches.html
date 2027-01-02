@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The sixth and seventh</title>
+<link rel="stylesheet" href="../learn-daw/daw.css">
+<style>
+  .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  .go { min-width: 84px; }
+  svg { margin-top: 10px; }
+  .set { margin-right: 14px; }
+  .set .chip { min-width: 44px; }
+  .readout { min-height: 82px; }
+  @media (max-width: 560px) { .readout { min-height: 144px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row">
+    <button class="go" id="up" aria-pressed="false">&#9654; Up</button>
+    <button class="go" id="down" aria-pressed="false">&#9654; Down</button>
+  </div>
+  <div class="row">
+    <span class="set">Sixth <span class="chips" id="six">
+      <button class="chip" data-v="0" aria-pressed="true">A♭</button>
+      <button class="chip" data-v="1" aria-pressed="false">A</button>
+    </span></span>
+    <span class="set">Seventh <span class="chips" id="seven">
+      <button class="chip" data-v="0" aria-pressed="true">B♭</button>
+      <button class="chip" data-v="1" aria-pressed="false">B</button>
+    </span></span>
+  </div>
+  <svg id="lanes" role="img"></svg>
+  <div class="readout" aria-live="polite"><p id="what"></p><p id="more"></p></div>
+  <fieldset class="goals">
+    <legend>Try this</legend>
+    <div class="goal" id="g1"><span class="mark">○</span><span>Put the seventh one piano key below home, so that it pulls up to C.</span></div>
+    <div class="goal" id="g2"><span class="mark">○</span><span>That leaves a gap of 3. Get rid of it without losing the pull.</span></div>
+    <div class="goal" id="g3"><span class="mark">○</span><span>Find the combination that isn't one of the three minor forms.</span></div>
+  </fieldset>
+</div>
+<script src="../learn-daw/daw.js"></script>
+<script src="minor.js"></script>
+<script>
+{
+  const $ = DAW.$, svg = $('lanes'), M = MINOR;
+  const MAJOR = [0, 2, 4, 5, 7, 9, 11, 12], LETTERS = [...'CDEFGABC'];
+  let six = 0, seven = 0, W = 0, lights = [];
+  const notes = () => [0, 2, 3, 5, 7, 8 + six, 10 + seven, 12];
+  const name = (i, at) => LETTERS[i] + (at < MAJOR[i] ? '♭' : '');
+  const FORMS = {
+    '00': ['<b>Natural minor.</b> The notes the key signature gives you.', 'B♭ is two piano keys below C, so the line reaches home without much pull. This form suits falling lines, and chords such as E♭ and B♭.'],
+    '01': ['<b>Harmonic minor.</b> The seventh is raised.', 'B is one piano key below C and pulls up to it. It also turns the chord on G from minor to major. But A♭ to B is now a gap of 3, which is awkward in a smooth tune.'],
+    '11': ['<b>Melodic minor, going up.</b> The sixth and seventh are both raised.', 'The gap has gone and the pull is still there. From G up, this is exactly C major. Only the third, E♭, is different.'],
+    '10': ['<b>Not one of the three.</b> The sixth is raised, but the seventh isn\'t.', 'There is no gap of 3, but no pull into C either. These are the notes of a scale called C Dorian.']
+  };
+  const TOP = 22, GAP = 26, LANE = 52, BOX = 32, LINK = 30, LANE2 = LANE + BOX + LINK, H = LANE2 + BOX + 24;
+  const glide = M.Glide(s => {
+    const cw = W / 13, S = (t, a) => DAW.svg(t, a, svg), cx = at => (at + 0.5) * cw, size = cw < 30 ? 12 : 14;
+    M.size(svg, W, H);
+    M.label(svg, 1, 13, 'C minor', { 'text-anchor': 'start', 'font-weight': 700 });
+    // Notes 1 to 5 never move
+    M.label(svg, W - 1, 13, '1 to 5 stay put, 6 and 7 move', { 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 12 });
+    for (let i = 0; i < 7; i++) {
+      const a = cx(s[i]), b = cx(s[i + 1]), g = Math.round(s[i + 1] - s[i]);
+      S('rect', { x: a + 1, y: GAP, width: Math.max(0, b - a - 2), height: 18, rx: 3, fill: g === 1 ? 'var(--accent)' : g === 3 ? 'var(--red)' : '#504945' });
+      M.label(svg, (a + b) / 2, GAP + 13, g, { class: 'gap', 'font-size': 11, 'font-weight': g === 3 ? 700 : 400, fill: g === 2 ? 'var(--text)' : M.DARK });
+    }
+    [LANE, LANE2].forEach(y => { for (let i = 0; i < 13; i++) S('rect', { x: i * cw + 0.5, y, width: cw - 1, height: BOX, rx: 3, fill: M.DARK }); });
+    // A line joins the two lanes wherever they have the same note
+    MAJOR.forEach((at, i) => S('line', { class: 'link', x1: cx(s[i]), x2: cx(at), y1: LANE + BOX, y2: LANE2, stroke: i === 5 || i === 6 ? 'var(--green)' : 'var(--muted)', 'stroke-width': i === 5 || i === 6 ? 3 : 1.5, opacity: Math.max(0, 1 - 2 * Math.abs(s[i] - at)) }));
+    const box = (at, y, i, fill, text) => {
+      S('rect', { x: at * cw + 1.25, y: y + 0.75, width: cw - 2.5, height: BOX - 1.5, rx: 4, fill });
+      M.label(svg, cx(at), y + 21, text, { 'font-size': size, fill: M.DARK, 'font-weight': 700 });
+    };
+    s.forEach((at, i) => {
+      const lowered = at < MAJOR[i] - 0.5, home = i % 7 === 0;
+      box(at, LANE, i, home ? 'var(--purple)' : lowered ? 'var(--orange)' : i > 4 ? 'var(--green)' : 'var(--text)', LETTERS[i] + (lowered ? '♭' : ''));
+    });
+    MAJOR.forEach((at, i) => box(at, LANE2, i, i % 7 === 0 ? 'var(--purple)' : 'var(--text)', LETTERS[i]));
+    M.label(svg, 1, H - 6, 'C major', { 'text-anchor': 'start', 'font-weight': 700 });
+    M.label(svg, W - 1, H - 6, 'a line joins notes that match', { 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 12 });
+    lights = s.map(at => S('rect', { x: at * cw + 1, y: LANE, width: cw - 2, height: BOX, rx: 4, fill: 'none', stroke: 'var(--yellow)', 'stroke-width': 3, visibility: 'hidden' }));
+    light(lit);
+  });
+  let lit = null;
+  function light(i) { lit = i; lights.forEach((l, j) => l.setAttribute('visibility', i === j ? 'visible' : 'hidden')); }
+  const done = {};
+  function draw(move) {
+    const n = notes(), f = '' + six + seven;
+    glide(n, move);
+    $('what').innerHTML = FORMS[f][0]; $('more').textContent = FORMS[f][1];
+    svg.setAttribute('aria-label', 'C minor: ' + n.map((at, i) => name(i, at)).join(', ') + '. Gaps in piano keys: ' + n.slice(1).map((at, i) => at - n[i]).join(', ') + '. Below it, C major: C, D, E, F, G, A, B, C.');
+    if (seven) done.g1 = true;
+    if (f === '11') done.g2 = true;
+    if (f === '10') done.g3 = true;
+    ['g1', 'g2', 'g3'].forEach(g => DAW.goal($(g), done[g]));
+  }
+  DAW.chips($('six'), v => { six = +v; draw(true); });
+  DAW.chips($('seven'), v => { seven = +v; draw(true); });
+  const play = (id, order) => M.Player($(id), { bpm: 90, length: () => 20, onStop: () => light(null), onStep(step, t, dur, at) {
+    if (step % 8 === 0) DAW.note(M.BASS, 48, t, dur * (step === 16 ? 4 : 7.5));
+    if (step % 2 || step > 14) return;
+    const i = order(step / 2);
+    DAW.note(M.SOUND, 60 + notes()[i], t, dur * (step === 14 ? 5 : 1.8));
+    at(t, () => light(i));
+  } });
+  play('up', i => i); play('down', i => 7 - i);
+  M.onWidth(svg, w => { W = w; draw(); });
+  DAW.fit();
+}
+</script>
+</body>
+</html>
