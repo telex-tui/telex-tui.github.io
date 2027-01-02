@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>The pull home</title>
+<title>Harmonic resolution</title>
 <link rel="stylesheet" href="../learn-daw/daw.css">
 <style>
   .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
@@ -19,12 +19,12 @@
 <body>
 <div class="wrap">
   <div class="row">
-    <button class="go" id="both" aria-pressed="false">&#9654; Play both</button>
-    <button class="go" id="first" aria-pressed="false">&#9654; Stop before home</button>
+    <button class="go" id="both" aria-pressed="false">&#9654; Resolve</button>
+    <button class="go" id="first" aria-pressed="false">&#9654; Stop on the dominant</button>
   </div>
   <div id="pick">
-    <button class="chip" data-v="natural" aria-pressed="true">C minor, with B♭<small>Gm7 to Cm</small></button>
-    <button class="chip" data-v="harmonic" aria-pressed="false">C minor, with B<small>G7 to Cm</small></button>
+    <button class="chip" data-v="natural" aria-pressed="true">Natural minor<small>Gm7 to Cm</small></button>
+    <button class="chip" data-v="harmonic" aria-pressed="false">7 borrowed<small>G7 to Cm</small></button>
     <button class="chip" data-v="major" aria-pressed="false">C major<small>G7 to C</small></button>
   </div>
   <svg id="voices" role="img"></svg>
@@ -36,14 +36,14 @@
 {
   const $ = DAW.$, svg = $('voices'), M = MINOR;
   const CASES = {
-    natural: { b: 58, e: 63, names: ['Gm7', 'Cm'], what: '<b>Gm7 to Cm.</b> Every note that moves goes a whole step, and nothing pushes it there.', more: 'B♭ and F are 7 piano keys apart, which is a calm, stable sound. Stop before home, and it is easy to leave it there.' },
-    harmonic: { b: 59, e: 63, names: ['G7', 'Cm'], what: '<b>G7 to Cm.</b> Raising B♭ to B puts a tritone in the chord.', more: 'B goes up a half step to C. F comes down a whole step to E♭. Stop before home, and it sounds unfinished.' },
-    major: { b: 59, e: 64, names: ['G7', 'C'], what: '<b>G7 to C.</b> The first chord is the same G7 as in C minor.', more: 'B goes up a half step to C. F comes down a half step to E. Only the third of the home chord has changed.' }
+    natural: { b: 58, e: 63, names: ['Gm7', 'Cm'], what: '<b>v7 to i, natural minor.</b> No leading tone and no tritone, so the dominant is weak.', more: 'B♭ is a whole step from C, and every moving voice goes by whole step. Stop on the dominant: little in it demands the tonic.' },
+    harmonic: { b: 59, e: 63, names: ['G7', 'Cm'], what: '<b>V7 to i, with degree 7 borrowed.</b> This G7 is the one from C major, note for note.', more: 'The tritone B–F now resolves: B up a half step to C, F down a whole step to E♭. Stop on the dominant, and it sounds unfinished.' },
+    major: { b: 59, e: 64, names: ['G7', 'C'], what: '<b>V7 to I, the parallel major.</b> This is where the G7 comes from.', more: 'B goes up a half step to C, as in minor. F comes down a half step to E, not a whole step to E♭. Only the third of the tonic chord differs.' }
   };
   let pick = 'natural', W = 0, lights = [];
   const U = 21, TOP = 44, HI = 65, H = TOP + 10 * U + 50, y = m => TOP + (HI - m) * U;
   const glide = M.Glide(([b, e]) => {
-    const S = (t, a) => DAW.svg(t, a, svg), c = CASES[pick], x1 = W < 420 ? 96 : W * 0.28, x2 = W < 420 ? W - 34 : W * 0.82;
+    const S = (t, a) => DAW.svg(t, a, svg), c = CASES[pick], x1 = W < 420 ? 112 : W * 0.28, x2 = W < 420 ? W - 34 : W * 0.82;
     M.size(svg, W, H);
     const sharpB = b > 58.5, flatE = e < 63.5;
     M.label(svg, x1, 18, c.names[0], { 'font-size': 16, 'font-weight': 700 });
@@ -51,8 +51,8 @@
     // The distance between the seventh and F, in piano keys
     const bx = x1 - 32, tri = Math.round(65 - b) === 6, col = tri ? 'var(--yellow)' : 'var(--muted)';
     S('path', { d: 'M' + (bx + 8) + ' ' + y(65) + 'H' + bx + 'V' + y(b) + 'H' + (bx + 8), fill: 'none', stroke: col, 'stroke-width': 2 });
-    M.label(svg, bx - 8, y(62) + 1, Math.round(65 - b) + ' keys', { 'text-anchor': 'end', fill: col, 'font-size': 12 });
-    M.label(svg, bx - 8, y(62) + 16, tri ? 'tritone' : '', { 'text-anchor': 'end', fill: col, 'font-size': 12 });
+    M.label(svg, bx - 8, y(62) + 1, Math.round(65 - b) + ' half steps', { 'text-anchor': 'end', fill: col, 'font-size': 12 });
+    M.label(svg, bx - 8, y(62) + 16, tri ? 'tritone' : 'fifth', { 'text-anchor': 'end', fill: col, 'font-size': 12 });
     const voices = [[65, e], [62, 60], [b, 60], [55, 55]];
     const text = (from, to) => { const d = Math.round(to) - Math.round(from), up = d > 0 ? ' up' : ' down'; return !d ? 'stays' : (Math.abs(d) === 1 ? 'half step' : 'whole step') + up; };
     voices.forEach(([from, to]) => { const half = Math.abs(Math.round(to) - Math.round(from)) === 1; S('line', { x1, x2, y1: y(from), y2: y(to), stroke: half ? 'var(--accent)' : 'var(--muted)', 'stroke-width': half ? 4 : 1.5 }); });

@@ -9,7 +9,7 @@
   .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
   .go { min-width: 84px; }
   svg { margin-top: 10px; }
-  .readout { min-height: 62px; }
+  .readout { min-height: 82px; }
   @media (max-width: 560px) { .readout { min-height: 144px; } }
 </style>
 </head>
@@ -34,8 +34,8 @@
   const TUNE = [[0, 1, 72], [1, 1, 70], [2, 1, 68], [3, 1, 67], [4, 1, 65], [5, 1, 67], [6, 1, 68], [7, 1, 65], [8, 2, 67], [10, 1, 68, 'up'], [11, 1, 70, 'up'], [12, 4, 72]];
   const NAMES = { 65: 'F', 67: 'G', 68: 'A♭', 69: 'A', 70: 'B♭', 71: 'B', 72: 'C' };
   const TEXT = {
-    mixed: ['<b>One key, C minor, using all three forms.</b> The tune falls through B♭ and A♭, then climbs through A and B.', 'The chords use the harmonic form: A♭ in Fm, then B in G7. Home is C from start to finish.'],
-    natural: ['<b>The same phrase, natural form only.</b> Two notes of the tune and one chord have changed, all in bar 3.', 'It still ends on C, and it is still in C minor. It just arrives there more gently.']
+    mixed: ['<b>One key, C minor, using all three forms.</b> The tune falls through B♭ and A♭, then climbs through A and B.', 'The chords use the harmonic form: A♭ in Fm, then B in G7. The tonic is C from start to finish.'],
+    natural: ['<b>The same phrase, natural form only.</b> Two notes of the tune and one chord have changed, all in bar 3.', 'The tonal center is the same. What has gone is the pull into it: no B in the tune, and no B in the chord before the end.']
   };
   let mixed = true, W = 0, LX = 52, head = null;
   const pitches = () => TUNE.map(n => n[2] + (n[3] && mixed ? 1 : 0));
@@ -65,7 +65,7 @@
     if (mixed) { lane(0, 'Tune', 0, 2, 'natural', 'var(--orange)'); lane(0, '', 2, 3, 'melodic', 'var(--green)'); lane(1, 'Chords', 1, 3, 'harmonic', 'var(--muted)'); }
     else { lane(0, 'Tune', 0, 3, 'natural', 'var(--orange)'); lane(1, 'Chords', 1, 3, 'natural', 'var(--orange)'); }
     S('rect', { x: X(0) + 1, y: LANES + 2 * LH, width: X(16) - X(0) - 4, height: LH - 5, rx: 4, fill: 'var(--purple)' });
-    M.label(svg, 2, LANES + 2 * LH + 14, 'Home', { 'text-anchor': 'start', 'font-size': 12, fill: 'var(--muted)' });
+    M.label(svg, 2, LANES + 2 * LH + 14, 'Tonic', { 'text-anchor': 'start', 'font-size': 12, fill: 'var(--muted)' });
     M.label(svg, (X(0) + X(16)) / 2, LANES + 2 * LH + 14, 'C', { 'font-weight': 700, fill: M.DARK });
     head = S('rect', { y: TOP, height: H - TOP, width: X(1) - X(0), fill: 'var(--yellow)', opacity: 0.16, visibility: 'hidden' });
     place(beat);
@@ -76,7 +76,7 @@
     glide(pitches(), move);
     const t = TEXT[mixed ? 'mixed' : 'natural'];
     $('what').innerHTML = t[0]; $('more').textContent = t[1];
-    svg.setAttribute('aria-label', 'Four bars in C minor. Chords: ' + chords().map(c => c[0]).join(', ') + '. Tune: ' + pitches().map(p => NAMES[p]).join(', ') + '. Home is C throughout.');
+    svg.setAttribute('aria-label', 'Four bars in C minor. Chords: ' + chords().map(c => c[0]).join(', ') + '. Tune: ' + pitches().map(p => NAMES[p]).join(', ') + '. The tonic is C throughout.');
   }
   DAW.chips($('pick'), v => { mixed = v === 'mixed'; draw(true); });
   M.Player($('play'), { bpm: 92, length: () => 64, onStop: () => place(null), onStep(step, t, dur, at) {

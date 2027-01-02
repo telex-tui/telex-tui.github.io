@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Same notes or same home</title>
+<title>Tonal center and note collection</title>
 <link rel="stylesheet" href="../learn-daw/daw.css">
 <style>
   .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
@@ -13,17 +13,28 @@
   #pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; }
   #pick .chip { border-radius: 8px; padding: 5px 2px; line-height: 1.25; }
   #pick small { display: block; font-size: 11px; color: var(--muted); }
-  .readout { min-height: 62px; }
-  @media (max-width: 560px) { .readout { min-height: 122px; } }
+  .parts { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; margin-top: 8px; }
+  .part { background: var(--code); border-radius: 6px; padding: 7px 10px; border-left: 3px solid var(--border); }
+  .part.changed { border-left-color: var(--yellow); }
+  .part small { display: block; font-size: 12px; color: var(--muted); }
+  .part b { font-size: 16px; } .part .low { color: var(--orange); } #center { color: var(--purple); }
+  .part em { font-style: normal; font-size: 12.5px; color: var(--muted); display: block; }
+  .part.changed em { color: var(--yellow); }
+  .readout { min-height: 82px; }
+  @media (max-width: 560px) { .parts { grid-template-columns: 1fr; } .readout { min-height: 122px; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="row"><button class="go" id="play" aria-pressed="false">&#9654; Play</button></div>
   <div id="pick">
-    <button class="chip" data-v="major" aria-pressed="true">C major<small>start here</small></button>
-    <button class="chip" data-v="relative" aria-pressed="false">A minor<small>relative</small></button>
-    <button class="chip" data-v="parallel" aria-pressed="false">C minor<small>parallel</small></button>
+    <button class="chip" data-v="major" aria-pressed="true">C major<small>the major key</small></button>
+    <button class="chip" data-v="relative" aria-pressed="false">A minor<small>relative minor</small></button>
+    <button class="chip" data-v="parallel" aria-pressed="false">C minor<small>parallel minor</small></button>
+  </div>
+  <div class="parts">
+    <div class="part" id="p1"><small>Key: tonal center</small><b id="center"></b><em></em></div>
+    <div class="part" id="p2"><small>Scale: note collection</small><b id="notes"></b><em></em></div>
   </div>
   <svg id="keys" role="img"></svg>
   <div class="readout" aria-live="polite"><p id="what"></p><p id="more"></p></div>
@@ -36,9 +47,9 @@
   // Eleven white keys, G to C. Each letter keeps its own dot, which slides to the black key on its left when lowered.
   const LETTERS = [...'GABCDEFGABC'], WHITE = [55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72];
   const KEYS = {
-    major: { home: 3, flats: '', what: '<b>C major</b>. Home is C.', more: 'The numbers count up from home. Now choose one of the minor keys, and watch what moves.' },
-    relative: { home: 1, flats: '', what: '<b>A minor</b>, the relative minor. Same notes as C major, new home.', more: 'No dot moved. Only home did, so every note has a new number: C was 1, and now it is 3.' },
-    parallel: { home: 3, flats: 'EAB', what: '<b>C minor</b>, the parallel minor. Same home as C major, different notes.', more: 'Home stayed on C. Three notes moved down one piano key: the third, sixth and seventh.' }
+    major: { home: 3, flats: '', what: '<b>C major.</b> Tonic C, and a collection with no sharps or flats.', more: 'The numbers are scale degrees, counted from the tonic. Choose a minor key and see which of the two parts changes.' },
+    relative: { home: 1, flats: '', what: '<b>A minor, the relative minor.</b> Same collection, different tonal center.', more: 'No note moved. But every note has a new degree, and so a new job: C was the tonic, and now it is the third.' },
+    parallel: { home: 3, flats: 'EAB', what: '<b>C minor, the parallel minor.</b> Same tonal center, different collection.', more: 'The tonic is still C and the dominant is still G. Degrees 3, 6 and 7 are a half step lower.' }
   };
   let key = 'major', W = 0, lights = [];
   const low = l => KEYS[key].flats.includes(l) ? 1 : 0;
@@ -62,15 +73,21 @@
       if (inside) M.label(svg, x(i), RY + 4.5, ((i - Math.round(home) + 14) % 7) + 1, { opacity: inside, fill: isHome ? 'var(--purple)' : 'var(--text)', 'font-weight': isHome ? 700 : 400 });
       return S('circle', { cx: x(i), cy: y(i), r: r + 4, fill: 'none', stroke: 'var(--yellow)', 'stroke-width': 3, visibility: 'hidden' });
     });
-    M.label(svg, xHome, H - 5, 'home', { fill: 'var(--purple)', 'font-size': 12 });
-    M.label(svg, Math.min(xTop, W - 16), H - 5, 'home', { fill: 'var(--purple)', 'font-size': 12 });
+    M.label(svg, xHome, H - 5, 'tonic', { fill: 'var(--purple)', 'font-size': 12 });
+    M.label(svg, Math.min(xTop, W - 16), H - 5, 'tonic', { fill: 'var(--purple)', 'font-size': 12 });
   });
   const light = i => lights.forEach((l, j) => l.setAttribute('visibility', i === j ? 'visible' : 'hidden'));
   function draw(move) {
     const k = KEYS[key];
     glide([...LETTERS.map(low), k.home], move);
     $('what').innerHTML = k.what; $('more').textContent = k.more;
-    svg.setAttribute('aria-label', 'Piano keys from G to C. Home is ' + LETTERS[k.home] + '. Notes from home to home: ' + Array.from({ length: 8 }, (_, i) => LETTERS[k.home + i] + (low(LETTERS[k.home + i]) ? '♭' : '')).join(', ') + '. Click a note to hear it');
+    $('center').textContent = LETTERS[k.home];
+    $('notes').innerHTML = [...'CDEFGAB'].map(l => low(l) ? '<span class="low">' + l + '♭</span>' : l).join(' ');
+    [['p1', key === 'relative'], ['p2', key === 'parallel']].forEach(([id, changed]) => {
+      $(id).classList.toggle('changed', changed);
+      $(id).querySelector('em').textContent = key === 'major' ? 'starting point' : changed ? 'changed' : 'same as C major';
+    });
+    svg.setAttribute('aria-label', 'Piano keys from G to C. The tonic is ' + LETTERS[k.home] + '. Notes from tonic to tonic: ' + Array.from({ length: 8 }, (_, i) => LETTERS[k.home + i] + (low(LETTERS[k.home + i]) ? '♭' : '')).join(', ') + '. Click a note to hear it');
   }
   DAW.chips($('pick'), v => { key = v; draw(true); });
   svg.addEventListener('click', e => {
@@ -79,7 +96,7 @@
     LETTERS.forEach((l, i) => { const d = Math.hypot(px - (i + 0.5 - 0.5 * low(l)) * ww, py - (KH - 24 - low(l) * (KH * 0.58 - 4))); if (d < far) { far = d; best = i; } });
     if (best >= 0) DAW.note(M.SOUND, midi(best), DAW.ctx().currentTime + 0.01, 0.35);
   });
-  // Up to the top, back down, then the home chord
+  // Up to the top, back down, then the tonic chord
   M.Player($('play'), { bpm: 90, length: () => 40, onStop: () => light(null), onStep(step, t, dur, at) {
     const h = KEYS[key].home;
     if (step % 8 === 0) DAW.note(M.BASS, midi(h) - 12, t, dur * 7.5);
