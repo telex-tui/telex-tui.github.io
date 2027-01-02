@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Why minor needs three forms</title>
+<link rel="stylesheet" href="../learn-daw/daw.css">
+<style>
+  .go { min-width: 84px; }
+  svg { margin-top: 10px; }
+  #pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 8px; }
+  #pick .chip { border-radius: 8px; padding: 5px 2px; line-height: 1.25; }
+  #pick small { display: block; font-size: 11px; color: var(--muted); }
+  @media (max-width: 560px) { #pick { grid-template-columns: repeat(2, 1fr); } }
+  .tests { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13.5px; }
+  .tests li { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; background: var(--code); border-radius: 6px; margin-top: 4px; }
+  .tests .is { width: 1.2em; text-align: center; font-weight: 700; flex: none; }
+  .tests .yes .is { color: var(--green); } .tests .no .is { color: var(--red); } .tests .na, .tests .na .is { color: var(--muted); }
+  .tests small { color: var(--muted); font-size: 12.5px; }
+  .readout { min-height: 62px; }
+  @media (max-width: 560px) { .readout { min-height: 122px; } .tests li { min-height: 74px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row"><button class="go" id="play" aria-pressed="false">&#9654; Play</button></div>
+  <div id="pick">
+    <button class="chip" data-v="major" aria-pressed="true">C major<small>its one scale</small></button>
+    <button class="chip" data-v="natural" aria-pressed="false">C natural minor<small>and melodic, falling</small></button>
+    <button class="chip" data-v="harmonic" aria-pressed="false">C harmonic minor<small>raised 7</small></button>
+    <button class="chip" data-v="melodic" aria-pressed="false">C melodic minor<small>rising: raised 6 and 7</small></button>
+  </div>
+  <svg id="scale" role="img"></svg>
+  <ul class="tests">
+    <li id="lead"><span class="is"></span><span><b>Leading tone.</b> <small></small></span></li>
+    <li id="low6"><span class="is"></span><span><b>Minor sixth.</b> <small></small></span></li>
+    <li id="even"><span class="is"></span><span><b>No hole in the line.</b> <small></small></span></li>
+  </ul>
+  <div class="readout" aria-live="polite"><p id="what"></p><p id="more"></p></div>
+</div>
+<script src="../learn-daw/daw.js"></script>
+<script src="minor.js"></script>
+<script>
+{
+  const $ = DAW.$, svg = $('scale'), M = MINOR;
+  const MAJOR = [0, 2, 4, 5, 7, 9, 11, 12], LETTERS = [...'CDEFGABC'];
+  const FORMS = {
+    major: { at: MAJOR, what: '<b>Major passes with one scale.</b> It has its leading tone and no hole.', more: 'Its sixth is already a major sixth, so nothing in the scale has to give way.' },
+    natural: { at: [0, 2, 3, 5, 7, 8, 10, 12], what: '<b>Natural gives up the leading tone.</b>', more: 'Good for falling lines and for chords such as E♭ and B♭. Weak at pulling up to the tonic.' },
+    harmonic: { at: [0, 2, 3, 5, 7, 8, 11, 12], what: '<b>Harmonic gives up the smooth line.</b>', more: 'Good for chords: it has the minor sixth for Fm and the leading tone for G7.' },
+    melodic: { at: [0, 2, 3, 5, 7, 9, 11, 12], what: '<b>Rising melodic gives up the minor sixth.</b>', more: 'Good for lines that climb to the tonic. Coming down, it goes back to the natural notes.' }
+  };
+  let form = 'major', W = 0, lights = [], lit = null;
+  const LANE = 30, BOX = 34, H = LANE + BOX + 50;
+  const name = (i, at) => LETTERS[i] + (at < MAJOR[i] - 0.5 ? '♭' : '');
+  const glide = M.Glide(s => {
+    const cw = W / 13, S = (t, a) => DAW.svg(t, a, svg), cx = at => (at + 0.5) * cw, minor = form !== 'major';
+    M.size(svg, W, H);
+    for (let i = 0; i < 13; i++) S('rect', { x: i * cw + 0.5, y: LANE, width: cw - 1, height: BOX, rx: 3, fill: M.DARK });
+    for (let i = 0; i < 7; i++) {
+      const a = cx(s[i]), b = cx(s[i + 1]), g = Math.round(s[i + 1] - s[i]);
+      S('rect', { x: a + 1, y: 4, width: Math.max(0, b - a - 2), height: 18, rx: 3, fill: g === 1 ? 'var(--accent)' : g === 3 ? 'var(--red)' : '#504945' });
+      M.label(svg, (a + b) / 2, 17, g, { class: 'gap', 'font-size': 11, fill: g === 2 ? 'var(--text)' : M.DARK });
+    }
+    s.forEach((at, i) => {
+      const low = at < MAJOR[i] - 0.5, tonic = i % 7 === 0;
+      S('rect', { x: at * cw + 1.25, y: LANE + 0.75, width: cw - 2.5, height: BOX - 1.5, rx: 4, fill: tonic ? 'var(--purple)' : low ? 'var(--orange)' : minor && i > 4 ? 'var(--green)' : 'var(--text)' });
+      M.label(svg, cx(at), LANE + 22, name(i, at), { 'font-size': cw < 30 ? 12 : 14, 'font-weight': 700, fill: M.DARK });
+      M.label(svg, cx(at), LANE + BOX + 16, i % 7 + 1, { 'font-size': 12, fill: tonic ? 'var(--purple)' : 'var(--muted)' });
+    });
+    const y = LANE + BOX + 23, x1 = 2, x2 = 8 * cw - 2;
+    S('path', { d: 'M' + x1 + ' ' + y + 'v5H' + x2 + 'v-5', fill: 'none', stroke: 'var(--muted)' });
+    M.label(svg, x1, y + 20, minor ? '1 to 5: the same in every minor form' : '1 to 5', { 'text-anchor': 'start', 'font-size': 12, fill: 'var(--muted)' });
+    lights = s.map(at => S('rect', { x: at * cw + 1, y: LANE, width: cw - 2, height: BOX, rx: 4, fill: 'none', stroke: 'var(--yellow)', 'stroke-width': 3, visibility: 'hidden' }));
+    light(lit);
+  });
+  function light(i) { lit = i; lights.forEach((l, j) => l.setAttribute('visibility', i === j ? 'visible' : 'hidden')); }
+  function test(id, pass, text) {
+    const el = $(id);
+    el.className = pass === null ? 'na' : pass ? 'yes' : 'no';
+    el.querySelector('.is').textContent = pass === null ? '–' : pass ? '✓' : '✗';
+    el.querySelector('small').textContent = text;
+  }
+  function draw(move) {
+    const f = FORMS[form], n = f.at, lead = n[7] - n[6] === 1, low = n[5] - n[4] === 1, even = n.every((at, i) => !i || at - n[i - 1] < 3);
+    glide(n, move);
+    test('lead', lead, name(6, n[6]) + ' is a ' + (lead ? 'half' : 'whole') + ' step below the tonic, so the chord on G is ' + (lead ? 'major: G B D.' : 'minor: G B♭ D.'));
+    test('low6', form === 'major' ? null : low, form === 'major' ? 'Not wanted here. It belongs to the minor sound.' : name(5, n[5]) + ' is a ' + (low ? 'half step above G, and leans down to it.' : 'whole step above G, as in C major.'));
+    test('even', even, even ? 'No gap is wider than a whole step.' : 'A♭ to B is 3 half steps, an augmented second.');
+    $('what').innerHTML = f.what; $('more').textContent = f.more;
+    svg.setAttribute('aria-label', 'C ' + (form === 'major' ? 'major' : form + ' minor') + ': ' + n.map((at, i) => name(i, at)).join(', ') + '. Gaps in half steps: ' + n.slice(1).map((at, i) => at - n[i]).join(', ') + '.');
+  }
+  DAW.chips($('pick'), v => { form = v; draw(true); });
+  M.Player($('play'), { bpm: 90, length: () => 20, onStop: () => light(null), onStep(step, t, dur, at) {
+    if (step % 8 === 0) DAW.note(M.BASS, 48, t, dur * (step === 16 ? 4 : 7.5));
+    if (step % 2 || step > 14) return;
+    const i = step / 2;
+    DAW.note(M.SOUND, 60 + FORMS[form].at[i], t, dur * (step === 14 ? 5 : 1.8));
+    at(t, () => light(i));
+  } });
+  M.onWidth(svg, w => { W = w; draw(); });
+  DAW.fit();
+}
+</script>
+</body>
+</html>

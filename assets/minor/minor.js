@@ -1,5 +1,5 @@
-// Shared by the "Same Notes or Same Home?" embeds (draft69). Needs ../learn-daw/daw.js first.
-// One meaning per colour in all four: pink is home, orange is a note lowered from C major,
+// Shared by the "How Major and Minor Keys Are Related" embeds (draft69). Needs ../learn-daw/daw.js first.
+// One meaning per colour in all four: pink is the tonic, orange is a note lowered from C major,
 // green is a raised sixth or seventh, the same note as in C major, and blue is a half step.
 window.MINOR = (function () {
   'use strict';

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Borrowing degrees 6 and 7</title>
+<link rel="stylesheet" href="../learn-daw/daw.css">
+<style>
+  .go { min-width: 84px; }
+  svg { margin-top: 10px; }
+  #pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; }
+  #pick .chip { border-radius: 8px; padding: 5px 2px; line-height: 1.25; }
+  #pick small { display: block; font-size: 11px; color: var(--muted); }
+  .readout { min-height: 82px; }
+  @media (max-width: 560px) { .readout { min-height: 164px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row">
+    <button class="go" id="up" aria-pressed="false">&#9654; G up to C</button>
+    <button class="go" id="down" aria-pressed="false">&#9654; C down to G</button>
+  </div>
+  <div id="pick">
+    <button class="chip" data-v="0" aria-pressed="true">Borrow nothing<small>natural</small></button>
+    <button class="chip" data-v="1" aria-pressed="false">Borrow 7<small>harmonic</small></button>
+    <button class="chip" data-v="2" aria-pressed="false">Borrow 6 and 7<small>melodic, rising</small></button>
+  </div>
+  <svg id="lanes" role="img"></svg>
+  <div class="readout" aria-live="polite"><p id="what"></p><p id="more"></p></div>
+</div>
+<script src="../learn-daw/daw.js"></script>
+<script src="minor.js"></script>
+<script>
+{
+  const $ = DAW.$, svg = $('lanes'), M = MINOR;
+  const MAJOR = [0, 2, 4, 5, 7, 9, 11, 12], LETTERS = [...'CDEFGABC'];
+  let pick = 0, W = 0, lights = [], lit = null;
+  const notes = () => [0, 2, 3, 5, 7, pick > 1 ? 9 : 8, pick > 0 ? 11 : 10, 12];
+  const TEXT = [
+    ['<b>Problem: no leading tone.</b> Degree 7 is B♭, a whole step below the tonic.', 'G A♭ B♭ C climbs smoothly, but B♭ doesn\'t pull up into C. C major has the note that does.'],
+    ['<b>Borrow 7.</b> B comes up from C major, and there is a leading tone.', 'That fixes the harmony. But A♭ to B is now an augmented second, 3 half steps, which leaves a hole in the line.'],
+    ['<b>Borrow 6 too.</b> A comes up from C major, and the hole closes.', 'G A B C is now identical to C major. Degree 3 is the only note in the whole scale that still differs: E♭, not E.']
+  ];
+  const GAP = 26, LANE = 52, BOX = 32, LINK = 46, LANE2 = LANE + BOX + LINK, H = LANE2 + BOX + 24;
+  // state: where the eight notes are, then how far 6 and 7 have been carried up from the major lane
+  const glide = M.Glide(s => {
+    const cw = W / 13, S = (t, a) => DAW.svg(t, a, svg), cx = at => (at + 0.5) * cw, size = cw < 30 ? 12 : 14;
+    M.size(svg, W, H);
+    M.label(svg, 1, 13, 'C minor', { 'text-anchor': 'start', 'font-weight': 700 });
+    M.label(svg, W - 1, 13, 'gaps in half steps', { 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 12 });
+    const pos = MAJOR.map((at, i) => i === 5 ? 8 + s[1] : i === 6 ? 10 + s[0] : at - (i === 2 ? 1 : 0));
+    for (let i = 0; i < 7; i++) {
+      const a = cx(pos[i]), b = cx(pos[i + 1]), g = Math.round(pos[i + 1] - pos[i]);
+      S('rect', { x: a + 1, y: GAP, width: Math.max(0, b - a - 2), height: 18, rx: 3, fill: g === 1 ? 'var(--accent)' : g === 3 ? 'var(--red)' : '#504945' });
+      M.label(svg, (a + b) / 2, GAP + 13, g, { class: 'gap', 'font-size': 11, 'font-weight': g === 3 ? 700 : 400, fill: g === 2 ? 'var(--text)' : M.DARK });
+    }
+    [LANE, LANE2].forEach(y => { for (let i = 0; i < 13; i++) S('rect', { x: i * cw + 0.5, y, width: cw - 1, height: BOX, rx: 3, fill: M.DARK }); });
+    const box = (at, y, fill, text, opacity = 1) => {
+      S('rect', { x: at * cw + 1.25, y: y + 0.75, width: cw - 2.5, height: BOX - 1.5, rx: 4, fill, opacity });
+      M.label(svg, cx(at), y + 21, text, { 'font-size': size, fill: M.DARK, 'font-weight': 700, opacity });
+    };
+    MAJOR.forEach((at, i) => {
+      box(at, LANE2, i % 7 === 0 ? 'var(--purple)' : i === 5 || i === 6 ? 'var(--green)' : 'var(--text)', LETTERS[i]);
+      if (i < 5 || i > 6) box(pos[i], LANE, i % 7 === 0 ? 'var(--purple)' : i === 2 ? 'var(--orange)' : 'var(--text)', LETTERS[i] + (i === 2 ? '♭' : ''));
+    });
+    // The lowered note fades where it is, and the major one is carried straight up into its place
+    [[5, s[1]], [6, s[0]]].forEach(([i, e]) => {
+      if (e < 1) box(MAJOR[i] - 1, LANE, 'var(--orange)', LETTERS[i] + '♭', 1 - e);
+      if (e <= 0) return;
+      const x = cx(MAJOR[i]), top = LANE2 - e * (LANE2 - LANE);
+      S('line', { class: 'carried', x1: x, x2: x, y1: LANE2, y2: top + BOX, stroke: 'var(--green)', 'stroke-width': 3 });
+      if (e >= 1) S('path', { d: 'M' + (x - 6) + ' ' + (LANE + BOX + 11) + 'L' + x + ' ' + (LANE + BOX + 3) + 'L' + (x + 6) + ' ' + (LANE + BOX + 11), fill: 'none', stroke: 'var(--green)', 'stroke-width': 3 });
+      box(MAJOR[i], top, 'var(--green)', LETTERS[i]);
+    });
+    M.label(svg, 1, H - 6, 'C major', { 'text-anchor': 'start', 'font-weight': 700 });
+    M.label(svg, W - 1, H - 6, 'the parallel major lends 6 and 7', { 'text-anchor': 'end', fill: 'var(--muted)', 'font-size': 12 });
+    lights = notes().map(at => S('rect', { x: at * cw + 1, y: LANE, width: cw - 2, height: BOX, rx: 4, fill: 'none', stroke: 'var(--yellow)', 'stroke-width': 3, visibility: 'hidden' }));
+    light(lit);
+  });
+  function light(i) { lit = i; lights.forEach((l, j) => l.setAttribute('visibility', i === j ? 'visible' : 'hidden')); }
+  function draw(move) {
+    const n = notes();
+    glide([pick > 0 ? 1 : 0, pick > 1 ? 1 : 0], move);
+    $('what').innerHTML = TEXT[pick][0]; $('more').textContent = TEXT[pick][1];
+    svg.setAttribute('aria-label', 'C minor: ' + n.map((at, i) => LETTERS[i] + (at < MAJOR[i] ? '♭' : '')).join(', ') + '. Gaps in half steps: ' + n.slice(1).map((at, i) => at - n[i]).join(', ') + '. Below it, C major: C, D, E, F, G, A, B, C.');
+  }
+  DAW.chips($('pick'), v => { pick = +v; draw(true); });
+  const play = (id, order) => M.Player($(id), { bpm: 84, length: () => 20, onStop: () => light(null), onStep(step, t, dur, at) {
+    if (step === 0) DAW.note(M.BASS, 48, t, dur * 19);
+    if (step % 4 || step > 12) return;
+    const i = order[step / 4];
+    DAW.note(M.SOUND, 60 + notes()[i], t, dur * (step === 12 ? 7 : 3.7));
+    at(t, () => light(i));
+  } });
+  play('up', [4, 5, 6, 7]); play('down', [7, 6, 5, 4]);
+  M.onWidth(svg, w => { W = w; draw(); });
+  DAW.fit();
+}
+</script>
+</body>
+</html>
